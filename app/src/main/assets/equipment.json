@@ -1,0 +1,190 @@
+{
+  "reciprocity": {
+    "ndFilters": [
+      {
+        "key": "ndFilter_none",
+        "factor": 1
+      },
+      {
+        "key": "ndFilter_2",
+        "factor": 4
+      },
+      {
+        "key": "ndFilter_3",
+        "factor": 8
+      },
+      {
+        "key": "ndFilter_6",
+        "factor": 64
+      },
+      {
+        "key": "ndFilter_10",
+        "factor": 1024
+      },
+      {
+        "key": "ndFilter_16",
+        "factor": 100000
+      }
+    ],
+    "shutterSpeeds": [
+      {
+        "name": "placeholder",
+        "value": ""
+      },
+      {
+        "name": "1/1000 s",
+        "value": 0.001
+      },
+      {
+        "name": "1/500 s",
+        "value": 0.002
+      },
+      {
+        "name": "1/250 s",
+        "value": 0.004
+      },
+      {
+        "name": "1/125 s",
+        "value": 0.008
+      },
+      {
+        "name": "1/60 s",
+        "value": 0.016666666666666666
+      },
+      {
+        "name": "1/30 s",
+        "value": 0.03333333333333333
+      },
+      {
+        "name": "1/15 s",
+        "value": 0.06666666666666667
+      },
+      {
+        "name": "1/8 s",
+        "value": 0.125
+      },
+      {
+        "name": "1/4 s",
+        "value": 0.25
+      },
+      {
+        "name": "1/2 s",
+        "value": 0.5
+      },
+      {
+        "name": "1 s",
+        "value": 1
+      }
+    ]
+  },
+  "dof": {
+    "sensorFormats": [
+      {
+        "key": "format_ff",
+        "coc": 0.03
+      },
+      {
+        "key": "format_apsc",
+        "coc": 0.02
+      },
+      {
+        "key": "format_m43",
+        "coc": 0.015
+      },
+      {
+        "key": "format_6x6",
+        "coc": 0.06
+      },
+      {
+        "key": "format_4x5",
+        "coc": 0.1
+      },
+      {
+        "key": "format_645",
+        "coc": 0.045
+      },
+      {
+        "key": "format_67",
+        "coc": 0.065
+      },
+      {
+        "key": "format_69",
+        "coc": 0.075
+      },
+      {
+        "key": "format_612",
+        "coc": 0.09
+      },
+      {
+        "key": "format_57",
+        "coc": 0.14
+      },
+      {
+        "key": "format_810",
+        "coc": 0.2
+      },
+      {
+        "key": "format_custom",
+        "coc": "custom"
+      }
+    ]
+  },
+  "flash": {
+    "flashPowers": [
+      {
+        "name": "1/1 (Full)",
+        "value": 1
+      },
+      {
+        "name": "1/2",
+        "value": 0.5
+      },
+      {
+        "name": "1/4",
+        "value": 0.25
+      },
+      {
+        "name": "1/8",
+        "value": 0.125
+      },
+      {
+        "name": "1/16",
+        "value": 0.0625
+      },
+      {
+        "name": "1/32",
+        "value": 0.03125
+      },
+      {
+        "name": "1/64",
+        "value": 0.015625
+      },
+      {
+        "name": "1/128",
+        "value": 0.0078125
+      }
+    ],
+    "flashModifiers": [
+      {
+        "key": "flashMod_none",
+        "loss": 0
+      },
+      {
+        "key": "flashMod_transUmbrella",
+        "loss": 1
+      },
+      {
+        "key": "flashMod_silverUmbrella",
+        "loss": 1.5
+      },
+      {
+        "key": "flashMod_softbox",
+        "loss": 1.5
+      },
+      {
+        "key": "flashMod_snoot",
+        "loss": 2
+      }
+    ]
+  }
+}

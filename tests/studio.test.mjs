@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, shutterSeconds } from '../app/src/main/assets/js/optics.js';
+import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
+import { csv, validBackup, validFilm, validPlan } from '../app/src/main/assets/js/records.js';
+import { clockSeconds, phaseAt } from '../app/src/main/assets/js/schedule.js';
+
+const db = JSON.parse(readFileSync(new URL('../app/src/main/assets/app_data.json', import.meta.url))).appData;
+const film = id => db.films.find(f=>f.id===id);
+const close = (x,y) => assert.ok(Math.abs(x-y)<1e-7, x+' != '+y);
+const stages = [{name:'Develop',ms:4000,agitate:2},{name:'Stop',ms:2000,agitate:0}];
+
+test('equivalence, filter units and optical order', () => {
+    assert.equal(shutterSeconds(' 1 / 125 '),0.008);
+    for (const s of ['0','1/0','2/3/4','1s','-1']) assert.ok(Number.isNaN(shutterSeconds(s)));
+    const seconds=equivalent(shutterSeconds('1/64'),1600,4,100,8);
+    assert.equal(seconds,1);
+    assert.equal(equivalent(2,0,2,100,4),null);
+    const stack=filterFactor('density',1)*filterFactor('stops',2)*filterFactor('factor',2);
+    assert.equal(stack,80);
+    assert.equal(filterFactor('factor',0.5),null);
+    assert.equal(exposure({p:1.3},seconds,stack,100,200).seconds,320**1.3);
+});
+
+test('near/far solver inverts depth of field, including infinity', () => {
+    const result=focusRange(3,9,150,0.1);
+    close(result.focus,4.5);
+    const range=depthOfField(150,result.aperture,0.1,result.focus);
+    close(range.near,3);
+    close(range.far,9);
+    const hyper=focusRange(3,Infinity,150,0.1);
+    close(hyper.focus,6);
+    const wide=depthOfField(150,hyper.aperture,0.1,hyper.focus);
+    close(wide.near,3);
+    assert.equal(wide.far,Infinity);
+    assert.equal(focusRange(9,3,150,0.1),null);
+    assert.equal(depthOfField(100,1,0.03,0.1),null);
+});
+
+test('image circle contains outer corners after one-axis movements', () => {
+    const lf=largeFormat(120,96,150,300,16,210);
+    close(lf.magnification,1);
+    close(lf.effective,32);
+    close(lf.stops,2);
+    close(Math.hypot(60,48+lf.rise),105);
+    close(Math.hypot(60+lf.shift,48),105);
+    assert.equal(largeFormat(120,96,150,150,16,100).shift,null);
+    assert.equal(largeFormat(120,96,150,120,16,210),null);
+    close(largeFormat(36,24,50,50,1,60).equivalent,50);
+});
+
+test('source grading follows indicated time, interpolation and manufacturer ranges', () => {
+    for (const stock of db.films) if(stock.ref) assert.ok(db.sources[stock.ref]?.startsWith('https://'),stock.id);
+    const actual=(id,t,nd=1)=>grade(film(id),exposure(film(id),t,nd));
+    assert.equal(actual('kodak_portra_400',1),'A');
+    assert.equal(actual('kodak_portra_400',1,2),'C');
+    assert.equal(actual('kodak_ektar_100',3),'D');
+    assert.equal(actual('rollei_ir_400',2),'B');
+    assert.equal(actual('rollei_ir_400',4),'A');
+    assert.equal(actual('rollei_ir_400',6),'B');
+    assert.equal(actual('shanghai_gp3_100',8),'C');
+    assert.equal(compensate(30,film('shanghai_gp3_100')).seconds,167);
+    assert.equal(compensate(31,film('shanghai_gp3_100')),null);
+});
+
+test('distinct emulsions use the right table, color filter and upper limit', () => {
+    const check=(id,t,ev,filter)=>{
+        const result=compensate(t,film(id));
+        close(result.seconds,t*2**ev);
+        assert.equal(result.filter,filter);
+    };
+    check('fuji_provia_400x',120,0.5,'2.5R');
+    check('fuji_provia_400f',120,1,'7.5G');
+    check('fuji_64t',256,0.5);
+    check('fuji_fp100c',1,4/3,'20Y');
+    check('fuji_astia_100f',480,2/3,'5B');
+    check('fuji_superia_xtra_400',64,1);
+    check('kodak_t400_cn',120,0);
+    assert.equal(compensate(121,film('kodak_t400_cn')),null);
+    assert.equal(compensate(241,film('fuji_provia_400f')),null);
+    assert.equal(compensate(1.1,film('fuji_fp100c')),null);
+});
+
+test('custom curves never extrapolate or allow ambiguous input', () => {
+    const f={name:'Sheet',id:'custom_1',points:[[2,4],[8,36]]};
+    assert.ok(validFilm(f));
+    assert.equal(grade(f),'U');
+    close(compensate(4,f).seconds,12);
+    assert.equal(compensate(1,f),null);
+    assert.equal(compensate(9,f),null);
+    for (const points of [[[1,1]],[[1,2],[1,3]],[[1,5],[2,3]],[[1,1],[2,1]],[[1,2],['2',3]]])
+        assert.ok(!validFilm({...f,points}));
+    assert.ok(!validFilm({...f,p:1.5}));
+});
+
+test('stages change at exact boundaries and cue only on the specified interval', () => {
+    assert.equal(clockSeconds('02:30'),150);
+    assert.equal(clockSeconds('120'),120);
+    for (const s of ['1:60','1:2','00:01:00','-5']) assert.ok(Number.isNaN(clockSeconds(s)));
+    assert.ok(validPlan(stages));
+    for (const stage of [{ms:1000,agitate:1},{ms:360000001,agitate:0},{ms:NaN,agitate:0}])
+        assert.ok(!validPlan([{...stage,name:'Test'}]));
+    assert.equal(phaseAt(stages,6000).agitate,false);
+    assert.equal(phaseAt(stages,4000).agitate,true);
+    assert.equal(phaseAt(stages,2001).index,0);
+    assert.deepEqual(phaseAt(stages,2000),{index:1,left:2000,stage:stages[1],agitate:false});
+    assert.equal(phaseAt(stages,0).left,0);
+});
+
+test('backup rejects incomplete, duplicate and invalid records', () => {
+    const data={language:'zh',theme:'light',recent:[],favorites:[],rolls:[],stack:[],
+        timerOptions:{},studioFields:{},filmToolkitState:{},customFilms:[{id:'custom_f',name:'Film',p:1.4}],
+        recipes:[{id:'dev',name:'Developer',temperature:'20',stages}]};
+    const backup={format:'FilmTools/3',data};
+    assert.ok(validBackup(backup));
+    assert.ok(!validBackup({...backup,format:'FilmTools/4'}));
+    for (const bad of [{recipes:[...data.recipes,...data.recipes]},{rolls:[{}]},{customFilms:null},
+        {other:1},{filmToolkitState:{flashMode:'invalid'}},{language:'invalid'}])
+        assert.ok(!validBackup({...backup,data:{...data,...bad}}));
+});
+
+test('CSV escapes quotes, commas, newlines and formula-like notes', () => {
+    const value=csv([{name:'A,"1"',camera:'C',frames:[{notes:'=A1\nnext',location:'北京',ev:'-0.5'}]}]);
+    assert.ok(value.startsWith('\uFEFF'));
+    assert.ok(value.includes('"A,""1"""'));
+    assert.ok(value.includes('"-0.5"'));
+    assert.ok(value.includes('"北京","\'=A1\nnext"'));
+});

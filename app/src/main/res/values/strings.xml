@@ -1,7 +1,8 @@
 <resources>
     <string name="app_name">FilmTools</string>
-    <string name="timer_countdown">曝光倒计时</string>
-    <string name="timer_complete">曝光完成</string>
+    <string name="timer_countdown">摄影计时</string>
+    <string name="timer_complete">计时完成</string>
     <string name="timer_stop">停止</string>
-    <string name="timer_channel_description">显示曝光倒计时的剩余时间</string>
+    <string name="timer_channel_description">显示曝光或冲洗阶段的剩余时间</string>
+    <string name="timer_stir">现在搅动</string>
 </resources>

@@ -639,8 +639,8 @@ input[type="number"] {
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding-left: 50%;
-    padding-right: 50%;
+    --tick-width: 60px;
+    padding-inline: calc(50% - var(--tick-width) / 2);
     box-sizing: border-box;
     align-items: center;
     touch-action: pan-x;
@@ -650,8 +650,12 @@ input[type="number"] {
     display: none;
 }
 
+#shutter-speed-dial {
+    --tick-width: 96px;
+}
+
 .dial-item {
-    flex: 0 0 60px;
+    flex: 0 0 var(--tick-width);
     text-align: center;
     scroll-snap-align: center;
     font-family: 'JetBrains Mono', monospace;

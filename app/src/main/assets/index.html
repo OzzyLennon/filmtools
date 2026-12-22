@@ -20,133 +20,81 @@
 
     <link rel="stylesheet" href="css/styles.css">
     <script src="js/lib/anime.min.js"></script>
+    <link rel="stylesheet" href="css/studio.css">
 </head>
 
-<body class="min-h-screen">
-    <div class="w-full max-w-md mx-auto flex flex-col h-screen">
-        <header class="mb-8 p-4" style="padding-top: max(2rem, env(safe-area-inset-top));">
-            <div class="flex justify-end items-center space-x-5">
-                <button id="theme-switcher" type="button"
-                    class="btn-ripple btn-icon p-2 rounded-full flex items-center justify-center transition-colors duration-300"></button>
-                <button id="lang-switcher" type="button"
-                    class="btn-ripple btn-secondary text-sm font-bold py-1 px-3 rounded-full"
-                    data-lang-key="langSwitch"></button>
-            </div>
-            <div class="text-center mt-2">
-                <h1 class="text-4xl font-black app-title" data-lang-key="title"></h1>
-                <p class="text-lg subtitle mt-2 font-semibold" data-lang-key="subtitle"></p>
-            </div>
-        </header>
-
-        <div id="main-content" style="opacity: 0; transition: opacity 0.8s ease-in-out; padding-bottom: max(1rem, env(safe-area-inset-bottom));"
-            class="flex-1 overflow-y-auto px-4">
-            <div class="flex mb-4 p-1 rounded-full bg-[color-mix(in_srgb,var(--bg-secondary)_80%,transparent)] shadow-inner"
-                role="tablist" aria-label="Calculators">
-                <button id="tab-reciprocity" type="button" role="tab" aria-selected="true"
-                    class="tab-button grow font-bold active" data-lang-key="tabReciprocity"></button>
-                <button id="tab-dof" type="button" role="tab" aria-selected="false" class="tab-button grow font-bold"
-                    data-lang-key="tabDof"></button>
-                <button id="tab-flash" type="button" role="tab" aria-selected="false" class="tab-button grow font-bold"
-                    data-lang-key="tabFlash"></button>
-            </div>
-            <div id="panels-wrapper" class="overflow-hidden">
-                <div id="panels-container" class="flex transition-transform duration-300 ease-in-out">
-                    <div id="panel-reciprocity" role="tabpanel" class="w-full flex-shrink-0">
-                        <section class="card p-6 space-y-5">
-                            <div>
-                                <label for="film-select" class="block mb-1 text-md label"
-                                    data-lang-key="labelFilm"></label>
-                                <select id="film-select" class="select text-sm"></select>
-                            </div>
-                            <div id="delete-film-area" class="hidden text-right">
-                                <button id="delete-film-btn" type="button"
-                                    class="btn-ripple text-red-500 text-sm hover:text-red-400 px-3 py-1 font-semibold"
-                                    data-lang-key="deleteThisFilm"></button>
-                            </div>
-                            <div id="custom-factor-group" class="hidden space-y-2">
-                                <label for="custom-factor" class="flex items-center space-x-2 text-md label"> <span
-                                        data-lang-key="labelCustomFactor"></span> <span class="tooltip-trigger"
-                                        data-tooltip-key="tooltipPValue" tabindex="0">?</span> </label>
-                                <div class="input-stepper">
-                                    <button type="button" class="stepper-btn stepper-minus" data-target="custom-factor"
-                                        data-step="0.01">-</button>
-                                    <input type="number" step="any" inputmode="decimal" id="custom-factor" class="input"
-                                        data-lang-placeholder="placeholderPValue">
-                                    <button type="button" class="stepper-btn stepper-plus" data-target="custom-factor"
-                                        data-step="0.01">+</button>
-                                </div>
-                                <div class="text-right"> <button id="save-custom-btn" type="button"
-                                        class="btn-ripple btn-primary font-bold rounded-md px-4 py-2"
-                                        data-lang-key="btnSave"></button> </div>
-                            </div>
-                            <div>
-                                <label for="nd-filter-select" class="block mb-1 text-md label"
-                                    data-lang-key="labelND"></label>
-                                <select id="nd-filter-select" class="select text-sm"></select>
-                            </div>
-                            <div class="space-y-2">
-                                <label class="label flex items-center space-x-2"> <span
-                                        data-lang-key="labelBellows"></span> <span class="tooltip-trigger"
-                                        data-tooltip-key="tooltipBellows" tabindex="0">?</span> </label>
-                                <div class="grid grid-cols-fr-auto gap-x-3 gap-y-2">
-                                    <div class="input-stepper">
-                                        <button type="button" class="stepper-btn stepper-minus"
-                                            data-target="focal-length" data-step="1">-</button>
-                                        <input type="number" inputmode="numeric" id="focal-length"
-                                            class="input text-center" data-lang-placeholder="placeholderFocalLength">
-                                        <button type="button" class="stepper-btn stepper-plus"
-                                            data-target="focal-length" data-step="1">+</button>
-                                    </div>
-                                    <span class="text-gray-400 self-center">mm</span>
-                                    <div class="input-stepper">
-                                        <button type="button" class="stepper-btn stepper-minus"
-                                            data-target="bellows-extension" data-step="1">-</button>
-                                        <input type="number" inputmode="numeric" id="bellows-extension"
-                                            class="input text-center" data-lang-placeholder="placeholderBellows">
-                                        <button type="button" class="stepper-btn stepper-plus"
-                                            data-target="bellows-extension" data-step="1">+</button>
-                                    </div>
-                                    <span class="text-gray-400 self-center">mm</span>
-                                </div>
-                            </div>
-                            <div class="space-y-2">
-                                <label class="label" data-lang-key="labelMeteredTime"></label>
-                                <div class="grid grid-cols-fr-auto gap-x-3 gap-y-2">
-                                    <div class="input-stepper">
-                                        <button type="button" class="stepper-btn stepper-minus"
-                                            data-target="metered-time-min" data-step="1">-</button>
-                                        <input type="number" inputmode="numeric" id="metered-time-min"
-                                            class="input text-center" placeholder="0">
-                                        <button type="button" class="stepper-btn stepper-plus"
-                                            data-target="metered-time-min" data-step="1">+</button>
-                                    </div>
-                                    <span class="text-gray-400 self-center" data-lang-key="unitMin"></span>
-                                    <div class="input-stepper">
-                                        <button type="button" class="stepper-btn stepper-minus"
-                                            data-target="metered-time-sec" data-step="1">-</button>
-                                        <input type="number" step="any" inputmode="decimal" id="metered-time-sec"
-                                            class="input text-center" placeholder="30">
-                                        <button type="button" class="stepper-btn stepper-plus"
-                                            data-target="metered-time-sec" data-step="1">+</button>
-                                    </div>
-                                    <span class="text-gray-400 self-center" data-lang-key="unitSec"></span>
-                                </div>
-                            </div>
-                            <div>
-                                <label for="shutter-speed-select" class="block mb-1 text-md label"
-                                    data-lang-key="labelShutterSpeed"></label>
-                                <div class="dial-wrapper">
-                                    <div class="dial-indicator"></div>
-                                    <div id="shutter-speed-dial" class="dial-container"></div>
-                                </div>
-                                <input type="hidden" id="shutter-speed-select">
-                            </div>
-                            <button id="calculate-btn" type="button" class="btn-ripple btn-primary btn-full"
-                                data-lang-key="btnCalculate"></button>
-                        </section>
-                        <div id="message-area" class="mt-6" hidden></div>
-                    </div>
-                    <div id="panel-dof" role="tabpanel" class="w-full flex-shrink-0">
+<body>
+<div id="startup" role="status">
+  <div class="brand">FilmTools</div>
+  <p id="startup-text">正在加载本地胶片资料…</p>
+  <button type="button" id="retry-load" class="secondary" hidden>重试</button>
+</div>
+<div id="shell">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <circle cx="16" cy="16" r="15.5" fill="currentColor"/>
+        <g fill="white" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path id="aperture-blade" d="M13.11 11H28A13 13 0 0 0 17.67 3.11Z"/>
+          <use href="#aperture-blade" transform="rotate(60 16 16)"/>
+          <use href="#aperture-blade" transform="rotate(120 16 16)"/>
+          <use href="#aperture-blade" transform="rotate(180 16 16)"/>
+          <use href="#aperture-blade" transform="rotate(240 16 16)"/>
+          <use href="#aperture-blade" transform="rotate(300 16 16)"/>
+        </g>
+      </svg>
+      FilmTools
+    </div>
+    <button id="theme-switcher" aria-label="Theme"></button><button id="lang-switcher" aria-label="Language">EN</button>
+  </header>
+  <main id="main-content" style="opacity:0">
+    <div id="panel-reciprocity" class="page" role="tabpanel">
+      <section class="instrument">
+        <div class="spread"><span class="kicker" data-i="胶片型号|FILM STOCK"></span><button id="film-info" class="grade">…</button></div>
+        <div class="filmrow">
+          <button id="choose-film" class="film-name"></button>
+          <button id="favorite" aria-label="Favorite"></button>
+        </div>
+        <select id="film-select" hidden aria-label="Film"></select>
+        <div id="custom-factor-group" class="hidden pair">
+          <label><span data-lang-key="labelCustomFactor"></span><input id="custom-factor" inputmode="decimal" type="number" step="any"></label>
+          <button class="secondary" id="save-custom-btn" data-lang-key="btnSave"></button>
+        </div>
+        <div id="delete-film-area" class="hidden"><button id="delete-film-btn" class="link" data-lang-key="deleteThisFilm"></button></div>
+        <div class="ruler"></div>
+        <div class="spread"><h2 data-i="测光时间|Metered time"></h2><button class="link" id="open-equivalent" data-i="等效换算 ↗|Convert ↗"></button></div>
+        <div class="pair time-steps"><div><label for="metered-time-min" data-i="分钟|Minutes"></label><div class="input-stepper">
+          <button class="stepper-btn stepper-minus" data-target="metered-time-min" data-step="1">−</button>
+          <input type="number" inputmode="decimal" id="metered-time-min" class="input" step="any" min="0" placeholder="0">
+          <button class="stepper-btn stepper-plus" data-target="metered-time-min" data-step="1">+</button>
+        </div></div><div><label for="metered-time-sec" data-i="秒|Seconds"></label><div class="input-stepper">
+          <button class="stepper-btn stepper-minus" data-target="metered-time-sec" data-step="1">−</button>
+          <div class="seconds-field"><input type="number" inputmode="decimal" id="metered-time-sec" class="input" step="any" min="0" placeholder="0"><span id="compact-seconds" aria-hidden="true"></span></div>
+          <button class="stepper-btn stepper-plus" data-target="metered-time-sec" data-step="1">+</button>
+        </div></div></div>
+        <div class="dial-wrapper"><div class="dial-indicator"></div><div id="shutter-speed-dial" class="dial-container"></div></div>
+        <input type="hidden" id="shutter-speed-select">
+      </section>
+      <section class="card pad">
+        <div class="spread"><h2 data-i="ND 减光镜|ND filters"></h2><button id="add-filter" class="link" data-i="＋ 叠加|＋ Stack"></button></div>
+        <div class="inline"><select id="nd-filter-select" class="select" aria-label="ND"></select><output id="nd-total"></output></div>
+        <div id="filter-stack"></div>
+        <details id="bellows-panel"><summary><span data-i="皮腔补偿|Bellows"></span><small id="bellows-stop"></small></summary>
+          <div class="pair"><label><span data-i="焦距 mm|Focal length mm"></span><input type="number" id="focal-length" inputmode="decimal"></label>
+          <label><span data-i="皮腔长度 mm|Extension mm"></span><input type="number" id="bellows-extension" inputmode="decimal"></label></div>
+        </details>
+      </section>
+      <button id="calculate-btn" class="btn-primary btn-full" data-lang-key="btnCalculate"></button>
+      <div id="message-area" aria-live="polite" hidden></div>
+    </div>
+    <div id="panel-tools" class="page" hidden>
+      <div class="seg" id="tool-nav">
+        <button data-tool="eq" data-i="等效曝光|Exposure"></button><button data-tool="dof" id="tab-dof" data-i="景深|DoF"></button>
+        <button data-tool="flash" id="tab-flash" data-i="闪光灯|Flash"></button><button data-tool="large" data-i="大画幅|Large"></button>
+      </div>
+      <div id="panel-eq"></div>
+      <div id="panel-large" hidden></div>
+                    <div id="panel-dof" hidden role="tabpanel" class="w-full flex-shrink-0">
                         <section class="card p-6 space-y-5">
                             <div>
                                 <label for="dof-format" class="flex items-center space-x-2 mb-1 text-md label"> <span
@@ -155,6 +103,7 @@
                                 <select id="dof-format" class="select text-sm"></select>
                             </div>
                             <div>
+                                <label id="custom-coc-wrap" hidden>CoC (mm)<input type="number" min="0" step="any" id="custom-coc" value="0.03" data-store></label>
                                 <label for="dof-focal-length" class="block mb-1 text-md label"
                                     data-lang-key="labelHfFocalLength"></label>
                                 <div class="input-stepper">
@@ -174,7 +123,7 @@
                                     <div id="dof-aperture-dial" class="dial-container">
                                     </div>
                                 </div>
-                                <input type="hidden" id="dof-aperture">
+                                <input type="number" class="direct" step="any" inputmode="decimal" id="dof-aperture">
                             </div>
                             <div>
                                 <label for="dof-distance" class="block mb-1 text-md label"
@@ -193,7 +142,7 @@
                         </section>
                         <div id="dof-message-area" class="mt-6" hidden></div>
                     </div>
-                    <div id="panel-flash" role="tabpanel" class="w-full flex-shrink-0">
+                    <div id="panel-flash" hidden role="tabpanel" class="w-full flex-shrink-0">
                         <section class="card p-6 space-y-5">
                             <div><label class="block mb-2 text-md label" data-lang-key="labelCalcMode"></label>
                                 <div class="flex rounded-md shadow-sm radio-group" role="group"><input type="radio"
@@ -229,7 +178,7 @@
                                     <div id="flash-iso-dial" class="dial-container">
                                     </div>
                                 </div>
-                                <input type="hidden" id="flash-iso" value="100">
+                                <input type="number" class="direct" step="any" inputmode="decimal" id="flash-iso" value="100">
                             </div>
                             <div><label for="flash-modifier" class="block mb-1 text-md label"
                                     data-lang-key="labelModifier"></label><select id="flash-modifier"
@@ -242,7 +191,7 @@
                                     <div id="flash-aperture-dial" class="dial-container">
                                     </div>
                                 </div>
-                                <input type="hidden" id="flash-aperture">
+                                <input type="number" class="direct" step="any" inputmode="decimal" id="flash-aperture">
                             </div>
                             <div id="flash-distance-group">
                                 <label for="flash-distance" class="block mb-1 text-md label"
@@ -266,22 +215,27 @@
                         </section>
                         <div id="flash-message-area" class="mt-6" hidden></div>
                     </div>
-                </div>
-            </div>
-        </div>
+
+    </div>
+    <div id="panel-rolls" class="page" hidden></div>
+    <div id="panel-lab" class="page" hidden></div>
+    <div id="panel-prefs" class="page" hidden></div>
+  </main>
+  <nav id="bottom"><button id="tab-reciprocity" data-page="reciprocity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z"/></svg><span data-i="测光|Meter"></span></button><button id="tab-tools" data-page="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v5H4zM14 5h6v5h-6zM4 14h6v5H4zM14 14h6v5h-6z"/></svg><span data-i="工具|Tools"></span></button><button id="tab-rolls" data-page="rolls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11v15H3zM6 5V2h5v3M14 8h7v10h-7M6 10h5M6 14h5"/></svg><span data-i="胶卷|Rolls"></span></button><button id="tab-lab" data-page="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8"/></svg><span data-i="暗房|Lab"></span></button><button id="tab-prefs" data-page="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h9m4 0h5M8 4h4v4H8zM12 15h4v4h-4z"/></svg><span data-i="设置|Setup"></span></button></nav>
+</div>
         <!-- Redesigned Liquid Darkroom Timer -->
-        <div id="timer-card" class="hidden fixed inset-0 z-[100] flex-col items-center justify-center p-0 timer-card overflow-hidden" style="background-color: var(--bg-primary);">
+        <div id="timer-card" class="flex hidden fixed inset-0 z-[100] flex-col items-center justify-center p-0 timer-card overflow-hidden" style="background-color: var(--bg-primary);">
             <!-- Emulated Safelight/Developer Liquid Level -->
             <div id="liquid-bg" class="absolute bottom-0 left-0 right-0 w-full timer-liquid transition-all duration-1000 ease-linear" style="height: 100%; top: auto;"></div>
             
             <div class="relative z-10 flex flex-col items-center justify-center w-full h-full">
-                <!-- Massive Typography for Cine/Darkroom feel -->
+                <div id="timer-stage"></div>
                 <h2 id="timer-display" class="font-bold mono-num timer-text-blend relative"
                     style="font-size: 24vw; line-height: 1; letter-spacing: -0.06em; margin-bottom: 2rem;">
                     00:00
                 </h2>
                 
-                <!-- Floating Minimalist Stop Button with Progress Ring -->
+                <div id="timer-event" role="status"></div>
                 <button id="stop-timer-btn" type="button"
                     class="timer-stop-btn rounded-full flex items-center justify-center transition-transform active:scale-95"
                     aria-label="Stop Timer">
@@ -292,33 +246,33 @@
                         <rect x="6" y="6" width="12" height="12" rx="1" ry="1" />
                     </svg>
                 </button>
+                <span class="mt-4" id="stop-hint" data-i="长按一秒停止|Hold 1 s to stop"></span>
             </div>
         </div>
-        <div id="save-modal" class="hidden modal-overlay">
-            <div class="card p-6 w-full max-w-sm">
-                <h3 class="text-xl font-bold mb-4" data-lang-key="modalSaveTitle"></h3> <label for="custom-film-name"
-                    class="block mb-1 text-md label" data-lang-key="modalSaveLabel"></label> <input type="text"
-                    id="custom-film-name" class="input" data-lang-placeholder="modalSavePlaceholder">
-                <div class="flex justify-end space-x-4 mt-6"> <button id="cancel-save-btn" type="button"
-                        class="btn-ripple btn-secondary btn-sm" data-lang-key="btnCancel"></button> <button
-                        id="confirm-save-btn" type="button" class="btn-ripple btn-primary btn-sm"
-                        data-lang-key="btnConfirmSave"></button> </div>
-            </div>
-        </div>
-        <div id="delete-modal" class="hidden modal-overlay">
-            <div class="card p-6 w-full max-w-sm">
-                <h3 class="text-xl font-bold mb-4" data-lang-key="modalDeleteTitle"></h3>
-                <p id="delete-confirm-text" class="mb-6"></p>
-                <div class="flex justify-end space-x-4"> <button id="cancel-delete-btn" type="button"
-                        class="btn-ripple btn-secondary btn-sm" data-lang-key="btnCancel"></button> <button
-                        id="confirm-delete-btn" type="button" class="btn-ripple btn-danger btn-sm"
-                        data-lang-key="btnConfirmDelete"></button> </div>
-            </div>
-        </div>
-    </div>
-    <div id="global-tooltip"></div>
 
-    <script type="module" src="js/main.js"></script>
+<dialog id="library"></dialog><dialog id="details"></dialog><dialog id="editor"></dialog>
+<div id="global-tooltip"></div>
+<div id="toast" role="status" hidden></div>
+<input id="import-file" type="file" accept=".json,application/json" hidden>
+<script>
+    (function () {
+        var en = localStorage.getItem('language') === 'en';
+        var retry = document.getElementById('retry-load');
+        var status = document.getElementById('startup-text');
+        if (en) {
+            status.textContent = 'Loading local film data…';
+            retry.textContent = 'Retry';
+        }
+        retry.onclick = function () { location.reload(); };
+        window.showLoadError = function () {
+            status.textContent = en ? 'Unable to load local data. Try again or update Android System WebView.'
+                : '本地数据加载失败，请重试或更新 Android 系统 WebView。';
+            retry.hidden = false;
+        };
+        setTimeout(function () { retry.hidden = false; }, 8000);
+    })();
+</script>
+<script nomodule>window.showLoadError();</script>
+<script type="module" src="js/main.js" onerror="window.showLoadError()"></script>
 </body>
-
 </html>

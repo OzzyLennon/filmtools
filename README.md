@@ -1,167 +1,56 @@
-# FilmTools (胶片摄影工具箱)
+# FilmTools 3.0 · 胶片摄影工具箱
 
-[English](#english) | [中文](#chinese)
+[中文](#中文) · [English](#english) · [计算方法与原始资料](docs/reciprocity.md)
 
----
-
-<a name="english"></a>
-## English
-
-FilmTools is an Android application specifically designed for film photography enthusiasts, integrating various practical photographic calculation tools and a darkroom timer. It features a hybrid architecture combining an Android native container with a WebView, providing a modern user interface and smooth operation experience.
-
-### Key Features
-
-#### 1. Reciprocity Failure Calculation
-- **Multi-preset Support**: Built-in reciprocity compensation curves for mainstream films (e.g., Kodak T-Max, Ilford HP5, Fuji Acros, etc.).
-- **Custom Compensation**: Supports entering custom P-values for compensation calculations.
-- **ND Filter Compensation**: Automatically calculates exposure time increases when using ND filters.
-- **Bellows Compensation**: Precisely calculates exposure compensation for close-up photography based on focal length and bellows extension.
-
-#### 2. Depth of Field (DoF) Calculation
-- **Multi-format Support**: Supports various film formats from 135 full frame and medium format to large format.
-- **Precise Parameters**: Calculates hyperfocal distance, near DoF, far DoF, and total DoF based on focal length, aperture, and focus distance.
-
-#### 3. Flash Exposure Calculation
-- **Multi-mode Calculation**: Supports calculating aperture, distance, or flash power.
-- **Modifier Compensation**: Accounts for light loss from flash modifiers (e.g., diffusers, bounce, etc.).
-
-#### 4. Darkroom Timer
-- **Immersive Interface**: Unique "liquid" visual effect, simulating developer fluid levels changing over time.
-- **Background Operation**: Implemented via Android Service to ensure stable timing in the background.
-- **Notification Interaction**: Displays real-time progress in the notification bar during timing, with a quick-stop button.
-- **Multi-sensory Feedback**: Provides audio (Tick sound) and vibration alerts when timing ends.
-
-### Technical Architecture
-
-#### Android Side
-- **Language**: Kotlin
-- **Core Technologies**:
-  - `WebView` & `WebViewAssetLoader`: Loads local static assets for high-performance Web interaction.
-  - `TimerService`: Foreground service ensures the timer runs stably in the background.
-  - `SoundPool`: Low-latency audio playback for timer tick sounds.
-  - `JavascriptInterface`: Bi-directional communication between JS and Android native features (e.g., vibration, screen-on, theme control).
-
-#### Web Front-end
-- **Stack**: HTML5, CSS, JavaScript (ES6 Modules)
-- **Animation**: `anime.js` for smooth UI transitions.
-- **Responsive Layout**: Custom Tailwind-like styling system with dark/light mode support.
-- **Internationalization**: Supports dynamic switching between Chinese and English.
-
-### Project Structure
-
-```text
-d:\filmtools
-├── app/
-│   ├── src/main/
-│   │   ├── java/com/ozzy/filmtools/    # Android Native Code (Kotlin)
-│   │   │   ├── MainActivity.kt        # Entry point, JS Bridge
-│   │   │   ├── TimerService.kt        # Timer background service
-│   │   │   └── VibrationHelper.kt     # Vibration helper
-│   │   ├── assets/                    # Web Front-end Assets
-│   │   │   ├── index.html             # Main page
-│   │   │   ├── js/                    # Business logic & libs
-│   │   │   ├── css/                   # Stylesheets
-│   │   │   └── app_data.json          # Film curves and other config data
-│   │   └── res/                       # Android Resources (Icons, layouts, strings)
-├── gradle/                            # Gradle config
-└── build.gradle.kts                   # Project build config
-```
-
-### Development and Build
-
-#### Requirements
-- Android Studio Ladybug | 2024.2.1 or later
-- JDK 11
-- Android SDK 24+ (Android 7.0+)
-
-#### Build Steps
-1. Clone the project: `git clone <repository-url>`
-2. Open the project in Android Studio.
-3. Wait for Gradle sync to complete.
-4. Connect an Android device or start an emulator.
-5. Click the `Run` button to deploy.
-
----
-
-<a name="chinese"></a>
 ## 中文
 
-FilmTools 是一款专为胶片摄影爱好者设计的 Android 应用，集成了多种实用的摄影计算工具和暗房计时器。它采用 Android 原生容器结合 WebView 的混合架构，提供了现代化的用户界面和流畅的操作体验。
+FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运行，Android 前台服务负责计时和通知。
 
-### 核心功能
+| 入口 | 能做什么 |
+| --- | --- |
+| 测光 | 搜索、按品牌筛选、收藏和查看最近使用的胶片。58 个内置型号或组合预设，支持自定义 P 值、实测曲线和曲线对比。 |
+| 工具 | 等效曝光、景深与超焦距、闪光灯指数、大画幅皮腔与移轴、近远点求焦。光圈拨盘可切换常用值、半档、三分之一档，也可直接输入数值。 |
+| 胶卷 | 从结果创建拍摄记录，编辑卷号、相机、镜头、曝光参数、时间、手填地点和备注。可导出所有照片的 CSV。 |
+| 暗房 | 自定义冲洗阶段、时长、搅动间隔和配方。温度只作记录。暗红界面仍会发光，请遵守感光材料的避光要求。 |
+| 设置 | 曝光预备时间、液面／OLED／暗红显示、提示音、振动、最后 10 秒和持续提醒。支持 JSON 备份和恢复。 |
 
-#### 1. 倒易律失效计算 (Reciprocity Failure)
-- **多预设支持**：内置主流胶片（如 Kodak T-Max, Ilford HP5, Fuji Acros 等）的倒易律补偿曲线。
-- **自定义补偿**：支持输入自定义的 P 值进行补偿计算。
-- **ND 滤镜补偿**：自动计算加入 ND 滤镜后的曝光时间增加量。
-- **皮腔补偿**：根据焦距和皮腔伸展长度，精确计算近摄时的曝光补偿。
+### 第一次使用
 
-#### 2. 景深计算 (Depth of Field)
-- **多画幅支持**：支持从 135 全画幅、中画幅到大画幅等多种底片格式。
-- **精确参数**：根据焦距、光圈和对焦距离，计算超焦距、近景深、远景深和总景深。
+1. 在「工具 → 等效曝光」填写测光相机与目标胶片的参数，点「带入测光页」。已有测光时间时可直接在测光页填写。
+2. 选胶片，再填尚未计入测光的 ND 和皮腔补偿。点胶片旁的等级可查看来源、适用范围和对比曲线。A 为厂商数据，B 为换算，C 为试拍参考，D 为待核验，U 为自定义。
+3. 计算后可启动计时或记录到胶卷。计时中长按一秒停止，完成后点按结束。通知栏也提供停止操作。计时总长含预备时间，范围为 1 秒至 100 小时。强制停止应用或设备重启会中断计时。
+4. 暗房时长输入整数秒或 `分:秒`，例如 `4:30`。空白或 0 跳过，搅动间隔按秒填写且应小于该阶段时长。最多 30 个有效阶段，保存配方后可重复使用。
 
-#### 3. 闪光灯计算 (Flash Exposure)
-- **多模式计算**：支持计算光圈、距离或闪光功率。
-- **附件补偿**：考虑闪光灯附件（如柔光罩、反射等）带来的光损耗。
+### 数据与迁移
 
-#### 4. 暗房计时器 (Darkroom Timer)
-- **沉浸式界面**：独特的 "液体" 视觉效果，模拟显影液位随时间变化。
-- **后台运行**：基于 Android Service 实现，支持在后台持续计时。
-- **通知交互**：计时过程中在通知栏显示实时进度，并提供快捷停止按钮。
-- **多感官反馈**：计时结束时提供声音（Tick 声）和震动提醒。
+数据保存在应用本地。切换设备或卸载前请在「设置」导出 JSON，并保管好含备注和手填地点的文件。恢复前先校验文件并请求确认，确认后会替换当前记录、配方、自定义胶片、收藏及设置。备份格式为 `FilmTools/3`，文件上限为 6 MiB，不包括运行中的计时器。单条曲线 JSON 与整机备份不可混用。CSV 用于查看记录，不用于恢复。
 
-### 技术架构
+## English
 
-#### Android 端
-- **开发语言**：Kotlin
-- **核心技术**：
-  - `WebView` & `WebViewAssetLoader`：加载本地静态资源，实现高性能的 Web 交互。
-  - `TimerService`：前台服务确保计时器在后台稳定运行。
-  - `SoundPool`：低延迟音频播放，用于计时器 Tick 声。
-  - `JavascriptInterface`：实现 JS 与 Android 原生功能的双向通信（如震动、屏幕常亮、主题控制）。
+FilmTools is an offline Android toolkit for film photographers. Choose a film, enter the metered time and apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
 
-#### Web 前端
-- **技术栈**：HTML5, CSS, JavaScript (ES6 Modules)
-- **动画库**：`anime.js` 实现丝滑的 UI 动画。
-- **自适应布局**：采用类 Tailwind 的自定义样式系统，支持深色/浅色模式切换。
-- **国际化**：支持中英文多语言动态切换。
+Tools include exposure conversion, depth of field, flash guide numbers and large-format calculations. Log frames by roll and export CSV. The darkroom timer runs saved stages with optional agitation reminders. Enter seconds or `mm:ss` and hold the stop button for one second to cancel. Export a JSON backup in Settings before uninstalling. Confirming a restore replaces local data.
 
-### 目录结构
+## 开发环境
 
-```text
-d:\filmtools
-├── app/
-│   ├── src/main/
-│   │   ├── java/com/ozzy/filmtools/    # Android 原生代码 (Kotlin)
-│   │   │   ├── MainActivity.kt        # 主入口，JS 桥接
-│   │   │   ├── TimerService.kt        # 计时器后台服务
-│   │   │   └── VibrationHelper.kt     # 震动辅助工具
-│   │   ├── assets/                    # Web 前端资源
-│   │   │   ├── index.html             # 主页面
-│   │   │   ├── js/                    # 业务逻辑与库
-│   │   │   ├── css/                   # 样式表
-│   │   │   └── app_data.json          # 胶片曲线等配置数据
-│   │   └── res/                       # Android 资源 (图标、布局、多语言字符串)
-├── gradle/                            # Gradle 配置
-└── build.gradle.kts                   # 项目构建配置
+使用 JDK 17、Android SDK 36 和仓库中的 Gradle Wrapper。最低 Android API 24，使用支持 ES 模块和原生 dialog 元素的 Android System WebView。
+
+- `app/src/main/assets/app_data.json` 保存胶片模型和来源。`equipment.json` 负责器材选项，`translations.json` 保存计算文案。
+- `assets/js/reciprocity.js`、`optics.js`、`schedule.js` 和 `records.js` 分别负责倒易律、光学、阶段计算和数据校验。
+- `MainActivity.kt` 连接 WebView 与文件选择器。`TimerPlan.kt` 校验计时计划，`TimerService.kt` 推进计时并更新通知。
+
+## 验证与发布
+
+在项目根目录执行以下命令。网页测试使用 Node.js 24、Python 3 和 Playwright 的 Chromium。
+
+```powershell
+node --test tests/*.test.mjs
+python -m pip install playwright
+python -m playwright install chromium
+python tests/webview_smoke.py
+.\gradlew.bat assembleDebug lintDebug testDebugUnitTest assembleRelease
 ```
 
-### 开发与构建
+在测试模拟器运行 `.\gradlew.bat connectedDebugAndroidTest` 可验证计时期间重建 Activity、从通知停止计时、毫秒计时到期、暗房阶段后台切换和持续提醒。测试会授予测试安装的应用通知权限。
 
-#### 环境要求
-- Android Studio Ladybug | 2024.2.1 或更高版本
-- JDK 11
-- Android SDK 24+ (Android 7.0+)
-
-#### 构建步骤
-1. 克隆项目：`git clone <repository-url>`
-2. 使用 Android Studio 打开项目。
-3. 等待 Gradle 同步完成。
-4. 连接 Android 设备或启动模拟器。
-5. 点击 `Run` 按钮进行部署。
-
-## 许可证
-[待补充]
-
----
-*由 FilmTools 开发团队维护 / Maintained by FilmTools Development Team*
+本地 `assembleRelease` 生成未签名的 APK。GitHub Actions 在 `v*` 标签上运行测试，构建 Release APK，使用 Android SDK 的 apksigner 签名并验证，通过后再发布。普通分支手动运行只测试和构建。仓库 Actions secrets 需配置 `ANDROID_KEYSTORE_BASE64`（正式签名库的 Base64 内容）、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。请沿用原发行版本的签名身份。安装旧版 Debug 包的设备无法直接覆盖安装不同签名的正式包，卸载前请导出备份。旧版没有备份按钮时请先另存自定义胶片参数。

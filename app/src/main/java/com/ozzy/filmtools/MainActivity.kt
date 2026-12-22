@@ -5,49 +5,95 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.JsResult
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.nio.charset.StandardCharsets
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
-    
+    private val timerObserver: (Long, Long) -> Unit = { remaining, total ->
+        webView.evaluateJavascript("window.onTimerChanged?.($remaining, $total)", null)
+    }
+
+    private var pendingFile: String? = null
+    private val saveDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = pendingFile
+        pendingFile = null
+        val uri = result.data?.data ?: return@registerForActivityResult
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        Thread {
+            val saved = runCatching {
+                requireNotNull(text)
+                requireNotNull(contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(text) }
+            }.isSuccess
+            postFileResult("window.onFileSaved?.($saved)")
+        }.start()
+    }
+
+    private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) Thread {
+            val data = runCatching {
+                val bytes = ByteArrayOutputStream()
+                requireNotNull(contentResolver.openInputStream(uri)).use { stream ->
+                    val chunk = ByteArray(8192)
+                    while (true) {
+                        val size = stream.read(chunk)
+                        if (size < 0) break
+                        if (bytes.size() + size > 6 * 1024 * 1024) throw IOException("File too large")
+                        bytes.write(chunk, 0, size)
+                    }
+                }
+                bytes.toString("UTF-8")
+            }.getOrNull()
+            postFileResult("window.onFileOpened?.(${JSONObject.quote(data ?: "")})")
+        }.start()
+    }
+
+    private fun postFileResult(script: String) {
+        runOnUiThread { if (!isDestroyed && !isFinishing) webView.evaluateJavascript(script, null) }
+    }
+
     // SoundPool for low-latency audio playback (e.g., dial tick)
     private lateinit var soundPool: SoundPool
     private var tickSoundId: Int = 0
-    private var isSoundLoaded: Boolean = false
+    @Volatile private var isSoundLoaded: Boolean = false
 
-    // 1. 创建一个内部类作为JS和Java通信的桥梁
     inner class WebAppInterface(private val mContext: Context) {
         private var insetsController: WindowInsetsControllerCompat? = null
 
         init {
-            // 获取 WindowInsetsController
             window?.let {
                 insetsController = WindowCompat.getInsetsController(it, it.decorView)
             }
         }
 
-        // 2. 定义一个给JavaScript调用的方法，来控制屏幕常亮
         @JavascriptInterface
         fun keepScreenOn(enable: Boolean) {
             runOnUiThread {
@@ -59,12 +105,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 3. (新增) 定义一个给JS调用的方法，来根据网页主题适配系统UI
         @JavascriptInterface
         fun setSystemUITheme(theme: String) {
             runOnUiThread {
                 val controller = insetsController ?: return@runOnUiThread
-                val isDark = theme == "dark"
+                val isDark = theme == "dark" || theme == "timer"
+                val background = when (theme) {
+                    "timer" -> Color.BLACK
+                    "dark" -> Color.rgb(16, 17, 17)
+                    else -> Color.rgb(242, 241, 236)
+                }
+                (webView.parent as? View)?.setBackgroundColor(background)
                 // isAppearanceLightStatusBars 为 true 时，状态栏图标为深色；false 为浅色
                 controller.isAppearanceLightStatusBars = !isDark
                 controller.isAppearanceLightNavigationBars = !isDark
@@ -77,16 +128,60 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun startTimerService(totalSeconds: Int) {
+        fun startTimerMillis(durationMs: Long): Boolean = startCountdown(durationMs, null)
+
+        @JavascriptInterface
+        fun startSchedule(json: String): Boolean {
+            if (json.length > 16000) return false
+            val schedule = TimerPlan.parse(json) ?: return false
+            return startCountdown(schedule.total, json)
+        }
+
+        @JavascriptInterface
+        fun saveDocument(name: String, data: String) {
+            if (name !in setOf("curve.json", "FilmTools.json", "FilmTools-rolls.csv")) return
+            runOnUiThread {
+                pendingFile = data
+                this@MainActivity.saveDocument.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = if (name.endsWith(".csv")) "text/csv" else "application/json"
+                    putExtra(Intent.EXTRA_TITLE, name)
+                })
+            }
+        }
+
+        @JavascriptInterface
+        fun openDocument() {
+            runOnUiThread { this@MainActivity.openDocument.launch(arrayOf("application/json", "text/plain")) }
+        }
+
+        @JavascriptInterface
+        fun viewSource(url: String) {
+            val uri = url.toUri()
+            if (uri.scheme == "https") runOnUiThread {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            }
+        }
+
+        private fun startCountdown(durationMs: Long, plan: String?): Boolean {
+            if (durationMs !in 1000L..TimerService.MAX_DURATION_MS) return false
             val intent = Intent(mContext, TimerService::class.java).apply {
                 action = TimerService.ACTION_START
-                putExtra(TimerService.EXTRA_TOTAL_SECONDS, totalSeconds)
+                putExtra(TimerService.EXTRA_DURATION_MS, durationMs)
+                putExtra(TimerService.EXTRA_PLAN, plan)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                mContext.startForegroundService(intent)
-            } else {
-                mContext.startService(intent)
+            return try {
+                ContextCompat.startForegroundService(mContext, intent)
+                true
+            } catch (e: IllegalStateException) {
+                android.util.Log.w("FilmTools", "Could not start exposure timer", e)
+                false
             }
+        }
+
+        @JavascriptInterface
+        fun syncTimer() {
+            runOnUiThread { TimerService.sync() }
         }
 
         @JavascriptInterface
@@ -97,25 +192,14 @@ class MainActivity : AppCompatActivity() {
             mContext.startService(intent)
         }
         @JavascriptInterface
-        fun playTickSound() {
-            if (isSoundLoaded) {
-                // Play sound: leftVolume, rightVolume, priority, loop, rate
-                val result = soundPool.play(tickSoundId, 0.8f, 0.8f, 1, 0, 1.0f)
-                if (result == 0) {
-                    android.util.Log.e("FilmTools", "SoundPool.play failed (returned 0)")
-                }
-            } else {
-                android.util.Log.w("FilmTools", "playTickSound called but sound not loaded yet")
-            }
-        }
+        fun playTickSound(): Boolean =
+            isSoundLoaded && soundPool.play(tickSoundId, 0.8f, 0.8f, 1, 0, 1.0f) != 0
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        android.util.Log.d("FilmTools", "MainActivity onCreate")
 
-        // --- 初始化 SoundPool ---
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME) // Best for low-latency feedback
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -124,30 +208,46 @@ class MainActivity : AppCompatActivity() {
             .setMaxStreams(10) // More streams for fast scrolling
             .setAudioAttributes(audioAttributes)
             .build()
-            
-        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            android.util.Log.d("FilmTools", "Sound loaded: sampleId=$sampleId, status=$status")
+
+        soundPool.setOnLoadCompleteListener { _, _, status ->
             if (status == 0) {
                 isSoundLoaded = true
             }
         }
         tickSoundId = soundPool.load(this, R.raw.tick, 1)
-        android.util.Log.d("FilmTools", "Sound load requested: tickSoundId=$tickSoundId")
 
         requestNotificationPermission()
 
-        // (新增) 设置应用为全屏模式，让内容可以显示在系统栏后面
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         setContentView(R.layout.activity_main)
 
         webView = findViewById(R.id.webview)
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+            val edge = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            val layout = view.layoutParams as android.view.ViewGroup.MarginLayoutParams
+            layout.setMargins(edge.left, edge.top, edge.right, edge.bottom)
+            view.layoutParams = layout
+            WindowInsetsCompat.CONSUMED
+        }
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(R.string.app_name)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+        }
 
         val webSettings = webView.settings
         webSettings.javaScriptEnabled = true
         webSettings.domStorageEnabled = true
 
-        // 将我们创建的桥梁实例，添加到WebView中
         webView.addJavascriptInterface(WebAppInterface(this), "Android")
 
         val assetLoader = WebViewAssetLoader.Builder()
@@ -163,30 +263,17 @@ class MainActivity : AppCompatActivity() {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
 
-            override fun onPageFinished(view: WebView, url: String) {
-                super.onPageFinished(view, url)
-                val jsonData = loadJSONFromAsset()
-                if (jsonData != null) {
-                    // 转义反引号和反斜杠，防止破坏JS模板字符串语法
-                    val safeData = jsonData.replace("\\", "\\\\")
-                        .replace("`", "\\`")
-                        .replace("\${", "\\\${")
-                    val script = "window.appDataString = `$safeData`"
-                    view.evaluateJavascript(script, null)
-                }
-            }
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                request.url.host != "appassets.androidplatform.net"
         }
 
+        TimerService.observer = timerObserver
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
 
-        // 替代已被废弃的 onBackPressed() 方法
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false // 禁用此回调，让系统默认处理返回操作
-                    onBackPressedDispatcher.onBackPressed()
+                webView.evaluateJavascript("window.goBackInApp?.()") { handled ->
+                    if (handled != "true") moveTaskToBack(true)
                 }
             }
         })
@@ -208,24 +295,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadJSONFromAsset(): String? {
-        return try {
-            val inputStream: InputStream = assets.open("app_data.json")
-            val result = ByteArrayOutputStream()
-            val buffer = ByteArray(4096)
-            var length: Int
-            while (inputStream.read(buffer).also { length = it } != -1) {
-                result.write(buffer, 0, length)
-            }
-            result.toString(StandardCharsets.UTF_8.name())
-        } catch (ex: IOException) {
-            ex.printStackTrace()
-            null
-        }
-    }
-
     override fun onDestroy() {
-        super.onDestroy()
+        if (TimerService.observer === timerObserver) TimerService.observer = null
+        webView.removeJavascriptInterface("Android")
+        webView.destroy()
         soundPool.release()
+        super.onDestroy()
     }
 }

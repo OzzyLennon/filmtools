@@ -36,6 +36,7 @@ export function triggerHaptic(duration = 15) {
 }
 
 export function playTick() {
+    if (window.Android?.playTickSound?.()) return;
     try {
         if (!audioCtx) {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -88,52 +89,24 @@ export function playTick() {
     } catch (e) {
         // Silent fail
     }
-
-    if (window.Android && typeof window.Android.playTickSound === 'function') {
-        window.Android.playTickSound();
-    }
 }
-
-export function cleanNumericInput(e) {
-    const input = e.target;
-    const selectionStart = input.selectionStart;
-    const selectionEnd = input.selectionEnd;
-    const originalLength = input.value.length;
-
-    const cleanedValue = input.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
-
-    if (input.value !== cleanedValue) {
-        input.value = cleanedValue;
-        const newLength = input.value.length;
-        const diff = newLength - originalLength;
-        input.setSelectionRange(selectionStart + diff, selectionEnd + diff);
-    }
-}
-
 
 export function formatTime(s, translations, units = true) {
     const langData = translations;
     if (isNaN(s) || s === null || s < 0 || !isFinite(s)) {
         return units ? "N/A" : "00:00";
     }
-    const t = Math.round(s);
     if (!units) {
-        const m = String(Math.floor(t / 60)).padStart(2, '0');
-        const sec = String(t % 60).padStart(2, '0');
-        return `${m}:${sec}`;
+        const t = Math.ceil(s);
+        return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     }
-    if (t < 60) {
-        return `${t.toFixed(t > 10 ? 0 : 1)} ${langData.timeUnitSec}`;
+    if (s < 1) {
+        const reciprocal = Math.round(1 / s);
+        if (reciprocal > 1 && Math.abs(s * reciprocal - 1) < 1e-7) return `1/${reciprocal} ${langData.timeUnitSec}`;
+        return `${Number(s.toPrecision(4))} ${langData.timeUnitSec}`;
     }
-    const m = Math.floor(t / 60);
-    const sec = t % 60;
-    return `${m} ${langData.timeUnitMin} ${sec.toFixed(0)} ${langData.timeUnitSec}`;
-}
-
-export function debounce(func, wait) {
-    let timeout;
-    return function (...args) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), wait);
-    };
+    const t = Math.round(s * 1000) / 1000;
+    const minutes = Math.floor(t / 60);
+    const seconds = Number((t % 60).toFixed(3));
+    return (minutes ? `${minutes} ${langData.timeUnitMin} ` : '') + `${seconds} ${langData.timeUnitSec}`;
 }
