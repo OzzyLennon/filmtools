@@ -116,7 +116,7 @@ export function setupMeterModes(refresh) {
             help.textContent=tr('按当前读数计算，可锁定后重新构图。','Use the current reading. Lock to recompose.');
         }
         return {
-            ev:stats?.mean ?? ev, zone, note,
+            ev:stats?.mean ?? ev, zone, note, single:mode==='single',
             ready:averaging ? count>=2 : !placing || locked,
             dim:averaging && points.some(p=>p.dim),
             pointCount:averaging ? count : 0

@@ -31,6 +31,7 @@ export function saveState(dom,appData) {
         stateToSave.transferIso = appData.transfer.iso;
         stateToSave.transferAperture = appData.transfer.aperture;
         if (appData.transfer.filmId) stateToSave.transferFilmId = appData.transfer.filmId;
+        if (appData.transfer.rollId) stateToSave.transferRollId = appData.transfer.rollId;
         if (appData.transfer.meterNote) stateToSave.meterNote = appData.transfer.meterNote;
     }
     write('filmToolkitState', stateToSave);
@@ -43,6 +44,7 @@ export function loadState(dom, appData, handleFilmSelectChange, updateFlashUI) {
     if (Number(savedState.transferIso)>0 && Number(savedState.transferAperture)>0) {
         appData.transfer={iso:savedState.transferIso,aperture:savedState.transferAperture,filmId:savedState.transferFilmId};
         if (typeof savedState.meterNote==='string') appData.transfer.meterNote=savedState.meterNote;
+        if (typeof savedState.transferRollId==='string') appData.transfer.rollId=savedState.transferRollId;
     }
     const fields = read('studioFields',{});
     for (const el of document.querySelectorAll('[data-store]')) if (typeof fields[el.id] === 'string') el.value = fields[el.id];

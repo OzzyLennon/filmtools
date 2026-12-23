@@ -416,6 +416,128 @@ def camera_meter(page):
     assert page.inner_text('#meter-target')==''
 
 
+def roll_meter(page):
+    page.evaluate('window.restoringBackup=true;localStorage.clear();sessionStorage.clear();sessionStorage.testCamera="yes"')
+    page.reload()
+    page.wait_for_selector('#open-meter')
+    assert page.is_hidden('#loaded-roll')
+    page.click('#open-meter')
+    page.fill('#meter-iso','100')
+    page.fill('#meter-f','8')
+    page.evaluate("onMeterEvent(meterId,'auto',0);onMeterEvent(meterId,'reading',Math.log2(8000))")
+    page.click('#meter-adjust summary')
+    assert page.is_hidden('#calibration-fields')
+    page.click('#meter-lock')
+    for ref in ('1/0','5','1/2000'):
+        page.fill('#calibration-reference',ref)
+        assert page.is_disabled('#calibration-apply')
+    page.fill('#calibration-reference','1/60')
+    assert '1/125' in page.inner_text('#calibration-preview') and '+1.1 EV' in page.inner_text('#calibration-preview')
+    assert page.input_value('#meter-offset')=='0'
+    page.click('#calibration-apply')
+    assert page.input_value('#meter-offset')=='1.1' and page.is_disabled('#calibration-apply')
+    page.fill('#meter-f','11')
+    assert not page.input_value('#calibration-reference')
+    page.click('#meter-reset')
+    assert page.input_value('#meter-offset')=='0'
+    page.click('#meter-close')
+
+    def new_roll(name, preset, iso):
+        page.click('#tab-rolls')
+        page.locator('#panel-rolls .spread button').first.click()
+        page.fill('#edit-name',name)
+        page.select_option('#roll-preset',preset)
+        assert page.is_hidden('#edit-film') and page.input_value('#roll-iso')==iso
+        if name=='026':
+            page.fill('#roll-iso','800')
+        page.fill('#edit-capacity','36')
+        page.click('#editor [type=submit]')
+        page.click('#tab-reciprocity')
+        assert page.input_value('#film-select')==preset
+        return page.input_value('#exposure-roll')
+
+    hp5=new_roll('026','ilford_hp5_plus','400')
+    assert 'ISO 800 · #1/36' in page.inner_text('#loaded-roll')
+    page.click('#open-meter')
+    assert page.input_value('#meter-iso')=='800'
+    page.fill('#meter-iso','400')
+    page.evaluate("onMeterEvent(meterId,'regions',0);onMeterEvent(meterId,'reading',12)")
+    page.click('#meter-use')
+    page.click('#message-area .secondary')
+    assert page.input_value('#edit-iso')=='400'
+    page.click('#editor [type=submit]')
+    assert 'ISO 800 · #2/36' in page.inner_text('#loaded-roll')
+    page.evaluate("""() => {
+        const rolls=JSON.parse(localStorage.rolls);
+        for (let i=2;i<=11;i++) rolls[0].frames.push({...rolls[0].frames[0],id:'test-'+i});
+        localStorage.rolls=JSON.stringify(rolls);
+    }""")
+    old=page.input_value('#metered-time-sec')
+    acros=new_roll('027','fujifilm_acros_100_ii','100')
+    assert '上次读数 ISO 400' in page.inner_text('#meter-target')
+    assert page.input_value('#metered-time-sec')==old
+    page.reload()
+    page.wait_for_selector('#open-meter')
+    assert page.input_value('#exposure-roll')==acros and '上次读数' in page.inner_text('#meter-target')
+    page.set_viewport_size({'width':360,'height':750})
+    assert page.evaluate("""() => {
+        const box=id=>document.getElementById(id).getBoundingClientRect();
+        return box('roll-settings').right < box('loaded-roll').right &&
+            box('calculate-btn').top >= box('bellows-panel').bottom &&
+            document.querySelector('main').scrollWidth <= innerWidth;
+    }""")
+    page.set_viewport_size({'width':430,'height':840})
+    page.click('#open-meter')
+    assert page.input_value('#meter-iso')=='100'
+    page.click('#meter-close')
+    page.select_option('#exposure-roll',hp5)
+    assert page.input_value('#film-select')=='ilford_hp5_plus'
+    assert 'ISO 800 · #12/36' in page.inner_text('#loaded-roll')
+    page.click('#open-meter')
+    assert page.input_value('#meter-iso')=='800'
+    page.click('#meter-close')
+    page.click('#choose-film')
+    page.fill('#library input[type=search]', 'fp4')
+    page.click('#library .option')
+    assert page.input_value('#exposure-roll')==''
+    page.select_option('#exposure-roll',hp5)
+    assert page.input_value('#film-select')=='ilford_hp5_plus'
+    assert page.evaluate("JSON.parse(localStorage.rolls).find(r=>r.name==='026').frames[0].iso")=='400'
+    page.click('#tab-rolls')
+    page.select_option('#roll-select',acros)
+    page.click('#tab-reciprocity')
+    assert page.input_value('#film-select')=='fujifilm_acros_100_ii'
+    page.click('#calculate-btn')
+    page.once('dialog',lambda dialog:dialog.dismiss())
+    page.click('#message-area .secondary')
+    assert page.is_hidden('#editor')
+    page.click('#tab-rolls')
+    page.locator('#panel-rolls .spread button').first.click()
+    page.fill('#edit-name','028')
+    page.fill('#edit-film','Handwritten')
+    page.select_option('#roll-preset','ilford_hp5_plus')
+    page.select_option('#roll-preset','')
+    assert page.input_value('#edit-film')=='Handwritten' and page.is_hidden('#roll-iso')
+    page.click('#editor [type=submit]')
+    page.click('#tab-reciprocity')
+    assert page.input_value('#exposure-roll')=='' and page.input_value('#film-select')=='fujifilm_acros_100_ii'
+    page.select_option('#exposure-roll',hp5)
+    page.locator('#bottom button').last.click()
+    with page.expect_download() as exported:
+        page.click('#export-backup')
+    saved=exported.value.path()
+    assert 'meterCalibration' not in json.loads(saved.read_text(encoding='utf-8-sig'))['data']
+    page.evaluate("localStorage.removeItem('rolls')")
+    page.once('dialog',lambda dialog:dialog.accept())
+    with page.expect_file_chooser() as chooser:
+        page.click('#restore-backup')
+    with page.expect_navigation():
+        chooser.value.set_files(str(saved))
+    page.click('#tab-reciprocity')
+    assert page.input_value('#exposure-roll')==hp5 and 'ISO 800 · #12/36' in page.inner_text('#loaded-roll')
+    assert page.evaluate("JSON.parse(localStorage.rolls).find(r=>r.name==='028').film")=='Handwritten'
+
+
 def advanced_meter(page):
     page.evaluate('window.restoringBackup=true;localStorage.clear();sessionStorage.clear();sessionStorage.testCamera="yes"')
     page.reload()
@@ -665,6 +787,7 @@ with sync_playwright() as playwright:
         if width==430:
             camera_meter(page)
             advanced_meter(page)
+            roll_meter(page)
         if width==360:
             page.route(origin+'app_data.json',lambda route:route.fulfill(status=500),times=1)
             page.reload()

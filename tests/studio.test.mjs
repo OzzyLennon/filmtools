@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { apertureStops, depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterAverage, meterExposure, meterStop, shutterInput, shutterReference, shutterSeconds } from '../app/src/main/assets/js/optics.js';
+import { apertureStops, depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterAverage, meterExposure, meterStop, referenceCalibration, shutterInput, shutterReference, shutterSeconds } from '../app/src/main/assets/js/optics.js';
 import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
 import { csv, validBackup, validFilm, validPlan, validRoll } from '../app/src/main/assets/js/records.js';
 import { clockSeconds, phaseAt } from '../app/src/main/assets/js/schedule.js';
@@ -10,6 +10,22 @@ const db = JSON.parse(readFileSync(new URL('../app/src/main/assets/app_data.json
 const film = id => db.films.find(f=>f.id===id);
 const close = (x,y) => assert.ok(Math.abs(x-y)<1e-7, x+' != '+y);
 const stages = [{name:'Develop',ms:4000,agitate:2},{name:'Stop',ms:2000,agitate:0}];
+
+test('calibration compares the reference with uncorrected EV and rounds only the bias', () => {
+    const ev=Math.log2(8000);
+    const compare=seconds=>referenceCalibration(ev,100,8,seconds);
+    const suggestion=compare(1/60);
+    assert.equal(suggestion.correction,1.1);
+    close(suggestion.seconds,meterExposure(ev,100,'time',8,1.1).seconds);
+    assert.equal(compare(1/250).correction,-1);
+    assert.equal(compare(1/125).correction,0);
+    assert.equal(compare(8/125).correction,3);
+    assert.equal(compare(1/1000).correction,-3);
+    for (const t of [9/125,1/1100]) assert.ok(compare(t).outside);
+    for (const t of [-1,0,NaN,Infinity]) assert.equal(compare(t),null);
+    assert.equal(referenceCalibration(ev,100.5,8,1/60),null);
+    assert.equal(referenceCalibration(null,100,8,1/60),null);
+});
 
 test('equivalence, filter units and optical order', () => {
     assert.equal(shutterSeconds(' 1 / 125 '),0.008);
@@ -208,6 +224,10 @@ test('roll capacity is optional and accepts only positive whole frame counts', (
     const roll={name:'001',film:'HP5',camera:'A',lens:'B',frames:[]};
     assert.ok(validRoll(roll));
     assert.ok(validRoll({...roll,capacity:36}));
+    const linked={...roll,presetId:'ilford_hp5_plus',iso:800};
+    assert.ok(validRoll(linked));
+    for (const iso of [0,-1,0.5,'400',undefined]) assert.ok(!validRoll({...linked,iso}));
+    for (const presetId of [null,'','custom']) assert.ok(!validRoll({...linked,presetId}));
     for (const capacity of [0,-1,1.5,'12']) assert.ok(!validRoll({...roll,capacity}));
 });
 

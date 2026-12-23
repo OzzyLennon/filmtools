@@ -9,19 +9,52 @@ function localTime() {
     return new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
 
-export function rollBook(app, filmName) {
+export function rollBook(app, library) {
     const lang=app.translations[app.currentLanguage];
+    const filmName=()=>$('choose-film').textContent;
+    const film=$('film-select'), switcher=$('exposure-roll');
     const all=()=>read('rolls',[]);
-    const current=()=>all().find(r=>r.id===read('activeRoll',null)) || all()[0];
+    function current(rolls=all()) {
+        const id=read('activeRoll',null);
+        return rolls.find(r=>r.id===id) || rolls[0];
+    }
     const panel=$('panel-rolls');
-    function commit(roll) {
+    const presets=()=>library.films().filter(f=>f.id!=='custom');
+    const presetNames=()=>new Map(presets().map(f=>[f.id,f.name]));
+    function syncRoll(rolls,roll,available) {
+        const linked=rolls.filter(r=>available.has(r.presetId));
+        app.linkedRoll=roll && available.has(roll.presetId) && roll.presetId===film.value ? roll : null;
+        $('loaded-roll').hidden=!linked.length;
+        const stock=r=>r.name+' · '+available.get(r.presetId);
+        const settings=r=>'ISO '+r.iso+' · #'+(r.frames.length+1)+(r.capacity?'/'+r.capacity:'');
+        const choices=linked.map(r=>[r.id,stock(r)+' · '+settings(r)]);
+        const manual=tr('手动选片 · 切换胶卷','Manual film · select roll');
+        if (!app.linkedRoll) choices.unshift(['',manual]);
+        $('roll-stock').textContent=app.linkedRoll ? stock(roll) : manual;
+        $('roll-settings').textContent=app.linkedRoll ? settings(roll) : '';
+        switcher.setAttribute('aria-label',tr('切换当前胶卷','Switch roll'));
+        populate(switcher,choices,app.linkedRoll?.id || '');
+        if (!app.linkedRoll) switcher.options[0].disabled=true;
+    }
+    film.addEventListener('input',()=>{
+        const rolls=all(), roll=current(rolls);
+        const available=presetNames();
+        // Refresh the log if its custom preset was removed or renamed.
+        if (roll?.presetId && available.get(roll.presetId)!==roll.film) draw(rolls);
+        else syncRoll(rolls,roll,available);
+    });
+    function activate(id) {
+        if (id && write('activeRoll',id)) draw(all(),true);
+    }
+    switcher.onchange=()=>activate(switcher.value);
+    function commit(roll,loadFilm=false) {
         const others=all();
         const index=others.findIndex(r=>r.id===roll.id);
         if (index<0) others.unshift(roll);
         else others[index]=roll;
         if (!write('rolls',others)) return false;
         write('activeRoll',roll.id);
-        draw();
+        draw(others,loadFilm);
         return true;
     }
     function editor(title, fields, values, submit, setup) {
@@ -44,22 +77,60 @@ export function rollBook(app, filmName) {
         openDialog('editor');
     }
     function rollEditor(roll, pending) {
+        const options=presets();
+        function linkFields(form) {
+            const label=node('label',tr('胶片预设','Film preset'));
+            const select=node('select');
+            select.id='roll-preset';
+            populate(select,[['',tr('手动填写 · 不联动','Manual · no link')],...options.map(f=>[f.id,f.name])],roll?.presetId || '');
+            label.append(select);
+            const isoLabel=node('label',tr('实际拍摄 ISO','Shooting ISO'));
+            const iso=node('input');
+            iso.id='roll-iso';
+            iso.type='number';
+            iso.inputMode='numeric';
+            iso.min='1';
+            iso.step='1';
+            isoLabel.append(iso);
+            const help=node('small',tr('切换到此卷时，曝光页会选用该胶片和 ISO。','Selecting this roll loads its film and ISO in Exposure.'));
+            const manual=$('edit-film').parentElement;
+            manual.before(label);
+            manual.after(isoLabel,help);
+            function update() {
+                const preset=options.find(f=>f.id===select.value);
+                manual.hidden=!!preset;
+                isoLabel.hidden=help.hidden=iso.disabled=!preset;
+                iso.value=preset ? (preset.id===roll?.presetId ? roll.iso : preset.meterIso ?? '') : '';
+            }
+            select.onchange=update;
+            update();
+        }
         editor(roll?tr('编辑胶卷','Edit roll'):tr('新建胶卷','New roll'),
             [['name',tr('胶卷编号 / 名称','Roll no. / name')],['film',tr('胶片','Film')],['camera',tr('相机','Camera')],['lens',tr('镜头','Lens')],
              ['capacity',tr('总张数（选填）','Frame capacity (optional)'),'number']],
             roll || {film:filmName()},data=>{
+                const preset=$('roll-preset').value;
+                if (preset) data.film=options.find(f=>f.id===preset).name;
                 if (!data.name || !data.film || all().some(r=>r.name===data.name && r.id!==roll?.id))
                     return tr('请输入唯一卷号和胶片名称','Enter a unique name and film');
                 const item={id:uid(),frames:[],...roll,...data};
+                if (preset) {
+                    item.presetId=preset;
+                    item.iso=Number($('roll-iso').value);
+                    if (!Number.isSafeInteger(item.iso) || item.iso<1) return tr('请填写正整数 ISO','Enter a positive whole ISO');
+                } else {
+                    delete item.presetId;
+                    delete item.iso;
+                }
                 if (data.capacity) {
                     item.capacity=Number(data.capacity);
                     if (!Number.isSafeInteger(item.capacity) || item.capacity<1)
                         return tr('总张数请填正整数','Enter a positive whole frame count');
                 } else delete item.capacity;
-                if (!commit(item)) return tr('保存失败','Save failed');
+                if (!commit(item,true)) return tr('保存失败','Save failed');
                 $('editor').close();
                 if (pending) frameEditor(item,null,pending);
-            });
+            },linkFields);
     }
     function setupFrame(form) {
         form.classList.add('frame-fields');
@@ -122,7 +193,9 @@ export function rollBook(app, filmName) {
         updateButton();
     }
     function frameEditor(roll, frame, shot) {
-        const initial=frame || {film:roll.film,lens:roll.lens,time:localTime(),...shot};
+        const stock=app.linkedRoll?.id===roll.id ? filmName() : roll.film;
+        const otherFilm=shot?.film && shot.film!==stock;
+        const initial=frame || {film:stock,iso:otherFilm ? '' : roll.iso,lens:roll.lens,time:localTime(),...shot};
         editor(roll.name+' · #'+(frame?roll.frames.indexOf(frame)+1:roll.frames.length+1),
             [['film',tr('胶片','Film')],['iso','ISO'],['aperture',tr('光圈 f/','Aperture f/')],
              ['metered',tr('测光时间 (秒)','Metered (s)')],['seconds',tr('实际曝光 (秒)','Exposure (s)')],
@@ -140,27 +213,41 @@ export function rollBook(app, filmName) {
                 notify(tr('已保存到 ','Recorded in ')+roll.name);
             },setupFrame);
     }
-    function draw() {
+    function draw(rolls=all(),loadFilm=false) {
+        const roll=current(rolls);
+        const available=presetNames();
+        const wasLinked=!!app.linkedRoll;
+        if (loadFilm && available.has(roll?.presetId)) {
+            library.refresh(roll.presetId);
+            library.update();
+        }
+        syncRoll(rolls,roll,available);
+        if (loadFilm && (wasLinked || app.linkedRoll)) switcher.dispatchEvent(new Event('input',{bubbles:true}));
         const top=node('div',null,'spread');
         top.append(node('h1',tr('拍摄记录','Film log')),action(tr('＋ 新建胶卷','＋ New roll'),()=>rollEditor(), 'link'));
         panel.replaceChildren(top);
-        const roll=current();
         if (!roll) {
             panel.append(node('p',tr('新建胶卷，或从曝光结果保存第一张。','Create a roll or save your first frame from Exposure.'),'card pad'));
             return;
         }
         const select=node('select');
         select.id='roll-select';
-        populate(select,all().map(r=>[r.id,r.name+' · '+r.film]),roll.id);
-        select.onchange=()=>{write('activeRoll',select.value);draw();};
+        select.setAttribute('aria-label',tr('当前胶卷','Current roll'));
+        populate(select,rolls.map(r=>[r.id,r.name+' · '+(available.get(r.presetId) || r.film)]),roll.id);
+        select.onchange=()=>activate(select.value);
         const card=node('section',null,'card pad stack');
         const edits=node('div',null,'pair');
         edits.append(action(tr('编辑胶卷','Edit roll'),()=>rollEditor(roll)), action(tr('删除胶卷','Delete roll'),()=>{
             if (!confirm(tr('删除整卷记录？此操作不可撤销。','Delete this roll and all its frames?'))) return;
-            write('rolls',all().filter(r=>r.id!==roll.id));draw();
+            const remaining=all().filter(r=>r.id!==roll.id);
+            if (write('rolls',remaining)) {
+                write('activeRoll',remaining[0]?.id ?? null);
+                draw(remaining,true);
+            }
         }));
         const count=roll.frames.length;
-        const meta=[roll.camera,roll.lens].filter(Boolean);
+        const meta=[roll.presetId && (available.has(roll.presetId) ? 'ISO '+roll.iso :
+            tr('预设已移除，请重新关联','Preset missing · edit roll')),roll.camera,roll.lens].filter(Boolean);
         if (roll.capacity) {
             const left=Math.max(0,roll.capacity-count);
             meta.push(tr(`剩余 ${left} / ${roll.capacity} 张`,`${left} of ${roll.capacity} left`));
@@ -196,8 +283,10 @@ export function rollBook(app, filmName) {
             notes:[app.transfer?.meterNote,offset && tr('包围曝光 ','Bracket ')+offset+' EV'].filter(Boolean).join(' · '),
             filters:'ND ×'+round(result.nd,3)+' · '+tr('皮腔','Bellows')+' ×'+round(result.bellows,3)};
         const roll=current();
+        if (app.transfer?.rollId && app.transfer.rollId!==roll?.id &&
+            !confirm(tr('这次读数来自另一卷。仍用它记录当前胶卷？','Reading from another roll. Use it for this roll?'))) return;
         if (!roll) rollEditor(null,shot);
-        else if (roll.film!==shot.film && !confirm(tr('当前胶卷型号不同，仍保存到 ','Different stock. Save to ')+roll.name+'?')) rollEditor(null,shot);
+        else if (!app.linkedRoll && roll.film!==shot.film && !confirm(tr('当前胶卷型号不同，仍保存到 ','Different stock. Save to ')+roll.name+'?')) rollEditor(null,shot);
         else frameEditor(roll,null,shot);
     };
 }

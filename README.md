@@ -1,6 +1,6 @@
 # FilmTools 3.0 · 胶片摄影工具箱
 
-[中文](#中文) · [English](#english) · [计算方法与原始资料](docs/reciprocity.md)
+[中文](#中文) · [English](#english) · [计算方法与原始资料](docs/reciprocity.md) · [开发路线与验收标准](docs/roadmap.md) · [界面设计规范](docs/design.md)
 
 ## 中文
 
@@ -32,13 +32,17 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 3. 计算后可启动计时或记录到胶卷。展开「包围曝光」，选择 ±1/3、±1/2 或 ±1 EV，可分别计时或记录三张照片。计时中长按一秒停止，完成后点按结束。通知栏也提供停止操作。计时总长含预备时间，范围为 1 秒至 100 小时。强制停止应用或设备重启会中断计时。
 4. 暗房时长可填整数秒或 `分:秒`，例如 `270` 与 `4:30` 等长。全角数字和冒号会自动转为半角，冒号后须填两位秒数（00 至 59）。空白或 0 跳过，搅动间隔按整数秒填写且应小于该阶段时长。最多 30 个有效阶段，保存配方后可重复使用。
 
+### 装卷与换卷
+
+「胶卷 → 新建胶卷」默认手填。选择胶片预设后，可以把 HP5 Plus 的实际拍摄 ISO 改成 800，曝光补偿仍使用 HP5 Plus 曲线。曝光页顶部显示卷号、胶片、整卷 ISO 和下一张编号。点这一行可以切换已关联的胶卷。手动选用其他胶片会暂停联动，重新选择胶卷即可恢复。原有手填胶卷无需修改。
+
 ### 相机测光（试用）
 
 1. 打开「相机测光」后按需授权。取景时让被测区域对准画面中心。支持指定测光区域的后摄可以切换「中央重点」和「点测光」，其余机型显示「相机自动」。
-2. 核对胶片 ISO。多数预设会填入建议起始值，可按实际拍摄需要修改，点「恢复」回到建议值。ISO 留空时请手填。若上次带入的相机读数仍在，且胶片型号相同，会沿用那次的 ISO。换片后原测光时间保留，标为「上次读数」，请按新胶片重新测光。
+2. 核对胶片 ISO。已关联胶卷时，每次打开都从整卷 ISO 开始。临时修改只用于本次测光，保存照片会记录本次 ISO。未关联时，同一胶片可沿用上次未关联胶卷时带入的相机测光 ISO，缺省时采用预设建议值。ISO 留空时请手填。换卷或换片后原测光时间保留，标为「上次读数」，请重新测光。
 3. 在「算快门」下调光圈，在「算光圈」下调快门。点 − / + 逐档调整，或直接输入光圈数值、快门秒数或分数（如 `1/125`）。有读数时切换模式会选用邻近的常用档。点「锁定」后仍可调参数。关闭或切到后台会释放相机，回到取景时需重新测光。
 4. 大字显示基础读数，底部预览已有 ND、皮腔和倒易律补偿的效果。点「带入并计算」查看完整结果。若参数无效或超出胶片数据范围，可点「仅带入测光时间」，回到曝光页检查设置。
-5. 首次使用建议在均匀光线下对准同一块灰卡，锁定后与可信的测光表按相同 ISO 和光圈对比。若手机给出 1/125 秒而参考值约 1/60 秒，将「曝光校准」调到 +1 EV。校准仅保存在本机，不随备份迁移。
+5. 在普通测光下选择「算快门」，对准均匀照明的灰卡并锁定。展开「曝光校准」，输入独立测光表在相同 ISO 和光圈下的快门，如 `1/60`。查看应用前后的时间和建议 EV，确认后点「应用建议」。也可手动调整或归零。校准仅保存在本机，不随备份迁移。
 
 手机自动曝光会受场景、暗光和设备处理影响。重要拍摄请先比对测光表或包围曝光。相机不可用、权限被拒绝或缺少关键曝光数据时，仍可手动输入。
 
@@ -57,13 +61,18 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 点「记录到胶卷」后，默认保留原始计算值。若拍摄时用了建议档位，点「用 1/60 秒」即可更新实际曝光和总补偿，保存前可点「恢复原值」。也可以直接输入其他秒数或分数。点进时间框可查看完整数值。记录里的调整只影响这一张照片。
 
-### 测光开发路线
+### 开发路线
+
+辅助校准和胶卷联动已实现。下一步按[真机记录表](docs/meter-validation.md)比对独立测光表，并完善胶卷状态、底片编号和快速记录。详见[分阶段计划与验收标准](docs/roadmap.md)。
+
+#### 测光开发路线
 
 | 功能 | 进度 | 使用说明或计划 |
 | --- | --- | --- |
 | 中央重点测光、点测光 | 首版已实现 | 需后摄支持指定自动曝光区域，否则使用「相机自动」。测光精度仍需真机验证。 |
 | ISO、光圈、快门联动 | 首版已实现 | 设置 ISO，固定光圈求快门，或固定快门求光圈。 |
-| 测光锁定、EV 偏差校准 | 首版已实现 | 锁定后可调整参数，校准值保存在本机。 |
+| 测光锁定、EV 偏差校准 | 已实现 | 支持手动调节和参考快门辅助校准，校准值保存在本机。 |
+| 胶卷联动 | 已实现 | 按当前卷的拍摄 ISO 测光，曝光补偿使用关联的胶片曲线。 |
 | 一键带入曝光补偿 | 首版已实现 | 带入基础读数并计算 ND、皮腔和倒易律补偿。 |
 | 分区测光（Zone System） | 已实现 | 锁定后选择 0 至 X 区，显示相对 V 区的曝光变化。 |
 | 多点测光平均 | 已实现 | 对 2 至 8 个 EV 读数取平均，显示明暗跨度，支持逐点移除。 |
@@ -82,6 +91,8 @@ Apply only filters and bellows extension that the reading does not already inclu
 Under **Advanced**, choose **Zones** to place a locked reading relative to Zone V. Choose **Average** to sample 2–8 areas. The live EV remains visible while the exposure uses the mean of the captured EVs. Tap a sample to remove it. Collapse the panel to retain the mode or select **Single** to return to a single reading. Closing the camera or leaving the app clears the samples.
 
 For short exposures, **Nearest shutter** shows a common dial setting and its EV difference from the corrected time. A positive value means more exposure. **Log frame** keeps the calculated time until you choose the suggested setting or enter the shutter speed you used. Tap **Restore original** to undo the suggestion before saving.
+
+Choose a film preset and shooting ISO when creating a roll to link it to Exposure. Tap the roll summary to switch rolls. A temporary meter ISO applies to that reading only. To calibrate, lock a single reading in **Find shutter**, enter a reference time at the same ISO and aperture under **Calibration**, and review the change before applying it.
 
 Open **Calculation details** to see the exposure time to the nearest millisecond. Use **Bracket exposures** to time and log individual frames at ±1/3, ±1/2 or ±1 EV. Each frame gets its own reciprocity correction. Set an optional roll capacity to track remaining frames.
 

@@ -1,5 +1,5 @@
 import { $, tr, read, write, round } from './common.js';
-import { apertureStops, meterExposure, meterStop, shutterReference, shutterSeconds } from './optics.js';
+import { apertureStops, meterExposure, meterStop, referenceCalibration, shutterReference, shutterSeconds } from './optics.js';
 import { exposureReadout, referenceText } from './utils.js';
 import { exposureSettings } from './calculator.js';
 import { exposure } from './reciprocity.js';
@@ -12,7 +12,8 @@ export function setupMeter(app, lang, transfer, form) {
     open.hidden=false;
     function target() {
         const reading=app.transfer;
-        const changed=reading?.filmId && reading.filmId!==form.filmSelect.value;
+        const changed=reading?.filmId && (reading.filmId!==form.filmSelect.value ||
+            (reading.rollId || '')!==(app.linkedRoll?.id || ''));
         const prefix=changed ? tr('上次读数 ','Last ') : '';
         $('meter-target').textContent=reading ? prefix+'ISO '+reading.iso+' · f/'+round(Number(reading.aperture),2) : '';
         $('meter-origin').textContent=reading?.meterNote || '';
@@ -60,7 +61,17 @@ export function setupMeter(app, lang, transfer, form) {
           <summary>${tr('曝光校准','Calibration')} <strong id="meter-bias"></strong></summary>
           <div class="inline"><input aria-label="${tr('曝光校准','Calibration')}" id="meter-offset" type="range" min="-3" max="3" step="0.1">
             <button id="meter-reset" class="link">${tr('归零','Reset')}</button></div>
-          <p class="help">${tr('对准相同的均匀表面，锁定后与测光表对比。正值增加曝光，校准只在本机保存。','Lock on a uniform surface and compare with a reference meter. Positive values add exposure. Saved on this device.')}</p>
+          <p class="help">${tr('正值增加曝光。校准仅保存在本机。','Positive values add exposure. Saved on this device.')}</p>
+          <div id="calibration-guide">
+            <p class="help" id="calibration-hint"></p>
+            <div id="calibration-fields" hidden>
+              <label>${tr('参考快门（秒或分数）','Reference shutter (s or fraction)')}
+                <input id="calibration-reference" type="text" maxlength="16" placeholder="1/60" autocomplete="off">
+              </label>
+              <output id="calibration-preview" aria-live="polite"></output>
+              <button id="calibration-apply" class="secondary full" disabled>${tr('应用建议','Apply suggestion')}</button>
+            </div>
+          </div>
         </details>
         <div id="meter-preview">
           <div class="spread"><small id="meter-factors"></small><strong id="meter-corrected"></strong></div>
@@ -85,6 +96,27 @@ export function setupMeter(app, lang, transfer, form) {
     let id=0, spot=false, locked=false, ev=null, state='opening', result=null;
     let settings, defaultIso, apertures, canCalculate=false, meterNote='';
     const modes=setupMeterModes(render);
+    const reference=$('calibration-reference'), apply=$('calibration-apply');
+    const signed=value=>(value>0?'+':'')+value.toFixed(1)+' EV';
+    let suggested=null;
+    function calibration(eligible,filmIso,fixed,possible) {
+        const ready=eligible && locked && !!possible;
+        $('calibration-fields').hidden=!ready;
+        const hint=!eligible ? tr('辅助校准请切回普通测光，选择「算快门」。','For assisted calibration, use Single and Find shutter.') :
+            !ready ? tr('对准均匀表面，核对 ISO 和光圈后锁定有效读数。','Aim at a uniform surface, check ISO and aperture, then lock a valid reading.') :
+            tr('用相同 ISO 和光圈比对，参考值不含滤镜或皮腔补偿。','Match ISO and aperture. Exclude ND and bellows corrections.');
+        if ($('calibration-hint').textContent!==hint) $('calibration-hint').textContent=hint;
+        if (!ready && !reference.value && !suggested) return;
+        if (!ready) reference.value='';
+        suggested=ready && reference.value.trim() ? referenceCalibration(ev,filmIso,fixed,shutterSeconds(reference.value)) : null;
+        const same=suggested?.correction===Number(offset.value);
+        apply.disabled=!suggested || suggested.outside || same;
+        apply.textContent=same ? tr('已是当前校准值','Already applied') : tr('应用建议','Apply suggestion');
+        $('calibration-preview').textContent=!reference.value.trim() ? '' :
+            !suggested ? tr('请填正数或分数，如 1/60','Enter a positive time, e.g. 1/60') :
+            suggested.outside ? tr('超出 ±3 EV，请核对读数、ISO 和光圈','Outside ±3 EV. Check reading, ISO and aperture.') :
+            (same ? '' : exposureReadout(result.seconds,lang)+' → ')+exposureReadout(suggested.seconds,lang)+' · '+signed(suggested.correction);
+    }
     const bias=read('meterCalibration',0);
     offset.value=Number.isFinite(bias) && Math.abs(bias)<=3 ? bias : 0;
     function setFixed(value) {
@@ -117,7 +149,7 @@ export function setupMeter(app, lang, transfer, form) {
         time.hidden=$('meter-t-label').hidden=forTime;
         aperture.hidden=$('meter-f-label').hidden=!forTime;
         const correction=Number(offset.value);
-        $('meter-bias').textContent=(correction>0?'+':'')+correction.toFixed(1)+' EV';
+        $('meter-bias').textContent=signed(correction);
         const fixed=forTime ? Number(aperture.value) : shutterSeconds(time.value);
         const stops=forTime ? apertures : shutters;
         minus.disabled=meterStop(stops,fixed,-1)===null;
@@ -134,6 +166,7 @@ export function setupMeter(app, lang, transfer, form) {
             locked ? tr('已锁定','Locked')+(state==='dim'?' · '+status.dim:'') :
             reading.pointCount>=2 && state!=='dim' ? tr('按平均值曝光','Average exposure') : status[state];
         const possible=result && result.aperture>=0.5 && result.aperture<=512 && result.seconds>=1e-6 && result.seconds<=360000;
+        calibration(forTime && reading.single,filmIso,fixed,possible);
         $('meter-result').textContent=possible ? (forTime ? exposureReadout(result.seconds,lang) : 'f/'+round(result.aperture,2))
             : reading.ev===null ? '—' : !iso.value ? tr('请填写 ISO','Enter ISO') : result ? tr('超出范围','Out of range') : tr('检查参数','Check values');
         preview(possible ? result.seconds : null);
@@ -197,10 +230,11 @@ export function setupMeter(app, lang, transfer, form) {
         const filmId=form.filmSelect.value;
         settings=exposureSettings(form,app);
         apertures=apertureStops(Number($('increment').value));
-        defaultIso=app.films.find(f=>f.id===filmId)?.meterIso;
-        $('meter-film').textContent=$('choose-film').textContent;
+        const roll=app.linkedRoll;
+        defaultIso=roll?.iso ?? app.films.find(f=>f.id===filmId)?.meterIso;
+        $('meter-film').textContent=(roll ? roll.name+' · ' : '')+$('choose-film').textContent;
         preset.textContent=defaultIso ? tr('恢复 ','Reset ')+defaultIso : '';
-        iso.value=app.transfer?.filmId===filmId && filmId!=='custom' ? app.transfer.iso : defaultIso ?? '';
+        iso.value=roll ? roll.iso : app.transfer?.filmId===filmId && !app.transfer.rollId && filmId!=='custom' ? app.transfer.iso : defaultIso ?? '';
         aperture.value=app.transfer?.aperture || $('to-f').value || '8';
         solve.value='time';
         spot=false;
@@ -239,19 +273,29 @@ export function setupMeter(app, lang, transfer, form) {
         state='seeking';
         render();
     };
-    preset.onclick=()=>{ iso.value=defaultIso; render(); };
+    preset.onclick=()=>{ iso.value=defaultIso; reference.value=''; render(); };
     for (const [button,direction] of [[minus,-1],[plus,1]]) button.onclick=()=>{
         const forTime=solve.value==='time';
         setFixed(meterStop(forTime ? apertures : shutters,forTime ? Number(aperture.value) : shutterSeconds(time.value),direction));
+        reference.value='';
         render();
     };
     solve.oninput=()=>{
         if (!result || use.disabled) return;
         setFixed(solve.value==='time' ? meterStop(apertures,result.aperture) : meterStop(shutters,result.seconds));
     };
-    dialog.oninput=render;
+    dialog.oninput=e=>{
+        if (e.target===iso || e.target===aperture) reference.value='';
+        render();
+    };
     offset.onchange=()=>write('meterCalibration',Number(offset.value));
-    $('meter-reset').onclick=()=>{ offset.value='0'; offset.onchange(); render(); };
+    apply.onclick=()=>{
+        if (apply.disabled || !suggested) return;
+        offset.value=suggested.correction;
+        offset.onchange();
+        render();
+    };
+    $('meter-reset').onclick=()=>{ offset.value='0'; reference.value=''; offset.onchange(); render(); };
     use.onclick=()=>{
         if (use.disabled || !result) return;
         dialog.close();

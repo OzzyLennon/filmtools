@@ -215,5 +215,5 @@ export function library(app) {
     }
     $('film-info').onclick=info;
     select.onchange=()=>choose(select.value);
-    return { refresh, update, selected, info };
+    return { refresh, update, selected, info, films };
 }

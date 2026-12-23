@@ -152,7 +152,6 @@ async function boot() {
     settings();
     darkroom(startPlan);
     const { refreshTools, transfer }=instruments(dom,appData,navigate);
-    appData.record=rollBook(appData,()=>$('choose-film').textContent);
     setupFiles(flush);
     setTheme(document.documentElement.dataset.theme,dom);
     dom.themeSwitcher.onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',dom);
@@ -167,6 +166,7 @@ async function boot() {
     populateGenericSelect(dom.flash.modifierSelect,appData.flash.flashModifiers,'key','loss');
     populateGenericSelect(dom.flash.powerSelect,appData.flash.flashPowers,'name','value');
     loadState(dom,appData,lib.update,updateFlashUI);
+    appData.record=rollBook(appData,lib);
     refreshTools();
     meter.ndFactor=setupFilters();
     setupMeter(appData,lang,transfer,meter);

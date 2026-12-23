@@ -61,6 +61,18 @@ export function meterExposure(ev100, iso, solve, fixed, correction = 0, zone = 5
     return positive(seconds, aperture) ? {seconds, aperture} : null;
 }
 
+// The reference is an absolute calibration against the raw reading. Never add the old offset.
+export function referenceCalibration(ev,iso,aperture,seconds) {
+    if (!Number.isSafeInteger(iso) || !positive(seconds)) return null;
+    const raw=meterExposure(ev,iso,'time',aperture);
+    if (!raw) return null;
+    const stops=Math.log2(seconds/raw.seconds);
+    if (!Number.isFinite(stops)) return null;
+    if (Math.abs(stops)>3+1e-10) return {outside:true};
+    const correction=Number(stops.toFixed(1));
+    return {correction,seconds:raw.seconds*2**correction};
+}
+
 // Average the unrounded EV100 readings before converting to the selected film and camera settings.
 export function meterAverage(samples) {
     if (!samples.length || !samples.every(Number.isFinite)) return null;

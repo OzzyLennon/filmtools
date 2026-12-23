@@ -82,7 +82,7 @@ export function instruments(dom,app,navigate) {
         dom.reciprocity.minInput.value=String(Math.floor(t/60));
         dom.reciprocity.secInput.value=String(t%60);
         dom.reciprocity.secInput.dispatchEvent(new Event('input',{bubbles:true}));
-        app.transfer={iso,aperture,filmId,meterNote};
+        app.transfer={iso,aperture,filmId,meterNote,rollId:filmId ? app.linkedRoll?.id : undefined};
         dom.reciprocity.secInput.dispatchEvent(new Event('change',{bubbles:true}));
         navigate('reciprocity');
     }
