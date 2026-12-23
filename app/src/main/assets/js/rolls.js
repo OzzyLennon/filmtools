@@ -193,7 +193,7 @@ export function rollBook(app, filmName) {
         const result=app.lastExposure;
         const shot={...app.transfer,film:filmName(),metered:shutterInput(result.metered),seconds:shutterInput(exposure.seconds),
             ev:String(round(Math.log2(exposure.seconds/result.metered),3)),
-            notes:offset ? tr('包围曝光 ','Bracket ')+offset+' EV' : '',
+            notes:[app.transfer?.meterNote,offset && tr('包围曝光 ','Bracket ')+offset+' EV'].filter(Boolean).join(' · '),
             filters:'ND ×'+round(result.nd,3)+' · '+tr('皮腔','Bellows')+' ×'+round(result.bellows,3)};
         const roll=current();
         if (!roll) rollEditor(null,shot);

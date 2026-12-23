@@ -62,6 +62,7 @@ export function showMessage(area, type, titleKey, content, finalTime, appData, s
             ${content}`;
         const code=appData.lastExposure.grade;
         card.prepend(action(code+' · '+grades()[code]+' ⓘ',appData.info,'link'));
+        if (appData.transfer?.meterNote) card.querySelector('#animated-result').before(node('small',appData.transfer.meterNote,'meter-note'));
         if (finalTime >= 1 && finalTime <= MAX_TIMER_SECONDS) {
             const button = document.createElement('button');
             button.id = 'start-timer-btn';

@@ -42,6 +42,15 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 手机自动曝光会受场景、暗光和设备处理影响。重要拍摄请先比对测光表或包围曝光。相机不可用、权限被拒绝或缺少关键曝光数据时，仍可手动输入。
 
+#### 进阶测光
+
+默认使用「普通」。展开「进阶测光」可选以下一种模式。收起面板会保留当前模式，摘要仍显示分区或平均值。切回「普通」可取消进阶计算。
+
+- **分区测光**。用点测光对准要保留细节的区域，锁定后选择目标分区。比如想把树荫下的深色树皮放在 III 区，就选「III · 暗部有纹理」，比该处的 V 区读数少两档。解锁后回到 V 区。若手机只支持相机自动，请让目标尽量占满画面。
+- **多点平均**。依次对准不同位置，等待读数稳定后点「＋ 采样」。可取 2 至 8 点。上方 EV₁₀₀ 显示当前取景读数，大字按已采样的平均值计算。点单个数值移除该点，点「清空」重新开始。带感叹号的是暗光采样。已有锁定读数时，首次采样会采用它并解锁。
+
+分区放置和多点平均不会叠加。带入后，曝光结果和记卷备注会显示分区或多点摘要。关闭相机或切到后台会清除临时采样，下次从普通模式开始。
+
 ### 选择快门与记卷
 
 补偿后的读数短于 1 秒时，如果读数落在两个常用快门之间，结果页会给出更接近的一档。相机测光在「算快门」模式下也会显示这条提示。例如算出 1/64 秒，拨到 1/60 秒会多曝光约 0.09 EV。请以相机实际支持的档位为准。
@@ -56,8 +65,8 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 | ISO、光圈、快门联动 | 首版已实现 | 设置 ISO，固定光圈求快门，或固定快门求光圈。 |
 | 测光锁定、EV 偏差校准 | 首版已实现 | 锁定后可调整参数，校准值保存在本机。 |
 | 一键带入曝光补偿 | 首版已实现 | 带入基础读数并计算 ND、皮腔和倒易律补偿。 |
-| 分区测光（Zone System） | 后续开发 | 锁定读数后，按需选择目标分区并查看曝光变化。 |
-| 多点测光平均 | 后续开发 | 采集多个位置的读数，查看平均值和明暗跨度。 |
+| 分区测光（Zone System） | 已实现 | 锁定后选择 0 至 X 区，显示相对 V 区的曝光变化。 |
+| 多点测光平均 | 已实现 | 对 2 至 8 个 EV 读数取平均，显示明暗跨度，支持逐点移除。 |
 | 实时直方图 | 暂缓 | 保留简洁的取景界面。 |
 
 ### 数据与迁移
@@ -69,6 +78,8 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 FilmTools is an offline Android toolkit for film photographers. In **Exposure**, choose a film and enter a time manually or open **Camera meter**. Check the suggested ISO or enter your own. Lock the reading and use − / + to step through apertures or shutter speeds. Check the correction preview, then tap **Use and calculate**. Center and spot modes require camera support. Compare with a reference meter before important shots, especially in low light. Positive calibration adds exposure and stays on this device.
 
 Apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
+
+Under **Advanced**, choose **Zones** to place a locked reading relative to Zone V. Choose **Average** to sample 2–8 areas. The live EV remains visible while the exposure uses the mean of the captured EVs. Tap a sample to remove it. Collapse the panel to retain the mode or select **Single** to return to a single reading. Closing the camera or leaving the app clears the samples.
 
 For short exposures, **Nearest shutter** shows a common dial setting and its EV difference from the corrected time. A positive value means more exposure. **Log frame** keeps the calculated time until you choose the suggested setting or enter the shutter speed you used. Tap **Restore original** to undo the suggestion before saving.
 

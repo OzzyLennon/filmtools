@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { apertureStops, depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterExposure, meterStop, shutterInput, shutterReference, shutterSeconds } from '../app/src/main/assets/js/optics.js';
+import { apertureStops, depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterAverage, meterExposure, meterStop, shutterInput, shutterReference, shutterSeconds } from '../app/src/main/assets/js/optics.js';
 import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
 import { csv, validBackup, validFilm, validPlan, validRoll } from '../app/src/main/assets/js/records.js';
 import { clockSeconds, phaseAt } from '../app/src/main/assets/js/schedule.js';
@@ -58,6 +58,32 @@ test('nearest usable shutter is chosen in EV and never replaces the recorded sec
     for (const t of [0,NaN,1/250,1/60,1,20]) assert.equal(shutterReference(stops,t),null);
     assert.equal(shutterInput(1/64),'1/64');
     for (const t of [1/125,1/60,1/60+1e-14,Math.PI,1.23e-8]) assert.equal(shutterSeconds(shutterInput(t)),t);
+});
+
+test('zone placement is relative to V, with independent calibration and optical corrections', () => {
+    const time=(zone,calibration=0)=>meterExposure(6,100,'time',8,calibration,zone)?.seconds;
+    assert.equal(time(5),1);
+    assert.equal(time(3),0.25);
+    assert.equal(time(7),4);
+    assert.equal(time(0,-3),1/256);
+    assert.equal(time(10,3),256);
+    assert.equal(meterExposure(6,100,'aperture',1,0,3).aperture,16);
+    assert.equal(meterExposure(6,100,'aperture',1,0,7).aperture,4);
+    close(exposure({p:1.3},time(3,1),4,100,200).seconds,8**1.3);
+    for (const zone of [null,-1,2.5,11,NaN]) assert.equal(time(zone),undefined);
+    assert.equal(time(3,4),undefined);
+});
+
+test('multiple readings average in EV, preserving precision and full contrast range', () => {
+    assert.equal(meterAverage([]),null);
+    assert.equal(meterAverage([10,NaN]),null);
+    assert.equal(meterAverage([Infinity]),null);
+    assert.deepEqual(meterAverage([0]),{mean:0,span:0});
+    assert.deepEqual(meterAverage([-2,1,1,4]),{mean:1,span:6});
+    const {mean,span}=meterAverage([8.012,12.066]);
+    close(mean,10.039);
+    close(span,4.054);
+    close(meterExposure(mean,100,'time',8).seconds,64/2**10.039);
 });
 
 test('camera EV maps to film ISO, aperture and shutter before optical corrections', () => {

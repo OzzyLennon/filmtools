@@ -3,7 +3,7 @@ import { setTheme } from './theme.js';
 import { showMessage, createDial, setDialValue, updateFlashUI } from './ui.js';
 import { handleReciprocityCalculate, handleDofCalculate, handleFlashCalculate } from './calculator.js';
 import { saveState, loadState } from './state.js';
-import { triggerHaptic, playTick, resumeAudioContext } from './utils.js';
+import { compactSeconds, triggerHaptic, playTick, resumeAudioContext } from './utils.js';
 import { startTimer, connectTimer, startPlan } from './timer.js';
 import { library } from './library.js';
 import { instruments, setupFilters } from './instruments.js';
@@ -176,9 +176,7 @@ async function boot() {
         const value=meter.secInput.value;
         const seconds=Number(value);
         const span=$('compact-seconds');
-        const divisor=Math.round(1/seconds);
-        const fraction=divisor>1 && Math.abs(divisor*seconds-1)<1e-9;
-        span.textContent=fraction?'1/'+divisor:String(Number(seconds.toPrecision(4)));
+        span.textContent=seconds>0 && seconds<1 ? compactSeconds(seconds) : String(Number(seconds.toPrecision(4)));
         span.parentElement.classList.toggle('compact',value.length>6);
     }
     compactTime();

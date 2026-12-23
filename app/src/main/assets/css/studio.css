@@ -74,7 +74,7 @@ main {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:4
 .input-stepper input.input[type=number] {border-radius:0;padding:8px 2px;flex:1;font-size:18px;text-align:center}
 .time-steps label {margin-bottom:5px}
 .seconds-field {display:flex;position:relative;min-width:0;flex:1}
-#compact-seconds {display:none;z-index:2;position:absolute;inset:0;pointer-events:none;place-items:center;color:var(--amber);font:16px var(--mono)}
+#compact-seconds {display:none;z-index:2;position:absolute;inset:0;pointer-events:none;place-items:center;color:var(--amber);font:clamp(12px,4vw,16px) var(--mono)}
 .seconds-field.compact input.input[type=number]:not(:focus) {color:transparent}
 .seconds-field.compact input:not(:focus)+#compact-seconds {display:grid}
 #nd-total {max-width:34vw;overflow:hidden;text-overflow:ellipsis}
@@ -161,8 +161,9 @@ button:disabled{opacity:.4;cursor:default}
 #stop-timer-btn{color:inherit;touch-action:none;user-select:none;-webkit-user-select:none}
 #stop-timer-btn.pressed #stop-progress-circle{opacity:1!important;stroke-dashoffset:0!important;transition:stroke-dashoffset 1s linear}
 
-#open-meter {display:flex;align-items:center;justify-content:center;gap:9px;font-size:14px;background:#2b2d2d}
+#open-meter {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 9px;font-size:14px;background:#2b2d2d}
 #open-meter svg,#open-meter small {color:var(--amber)}
+#open-meter #meter-origin {flex-basis:100%;color:var(--text-secondary);font-weight:400}
 #open-meter small:empty {display:none}
 #light-meter[open] {
   --field:#121414;--bg-secondary:#202222;--border-color:#404342;--text-primary:#fffaf1;
@@ -196,12 +197,40 @@ button:disabled{opacity:.4;cursor:default}
 #meter-ev,#meter-bias {color:var(--amber);font:14px var(--mono)}
 #meter-ev {min-height:1.5em;line-height:1.5;white-space:nowrap}
 #meter-result {font:700 clamp(22px,7.8vw,34px)/1.2 var(--mono);color:var(--amber)}
-#meter-lock {min-width:82px}
+#meter-lock,#meter-sample {min-width:82px;flex-shrink:0}
+#meter-sample {color:var(--amber)}
+#meter-advanced {padding:0;border-top:0}
+#meter-advanced summary {display:flex;align-items:center;gap:6px;padding:9px 0;min-height:40px}
+#meter-advanced:not([open]) summary {border-bottom:1px solid var(--border-color)}
+#meter-advanced summary::before {content:'▸'}
+#meter-advanced[open] summary::before {content:'▾'}
+#meter-mode-summary {margin-left:auto;text-align:right;font-size:12px;color:var(--amber);font-weight:500}
+#meter-advanced[open]>summary {margin-bottom:2px}
+#meter-modes button {min-height:36px}
+#meter-modes button.active {color:var(--amber);background:#41372b}
+#meter-mode-help {margin:6px 0 0}
+#meter-zone-controls,#meter-points {margin-top:8px}
+#meter-zone-controls button {width:46px}
+#meter-zone {border-radius:0;text-align:center}
+#meter-points {display:flex;gap:8px;align-items:center}
+#meter-samples {display:flex;flex:1;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}
+#meter-samples button {white-space:nowrap;flex:none;font:13px var(--mono);padding:5px 9px}
+#meter-clear {min-width:48px}
+.meter-note {display:block;color:var(--text-secondary)}
 #meter-adjust {padding:0}
 #meter-adjust summary {padding:10px 0}
 #meter-bias {float:right}
 #meter-offset {accent-color:var(--amber);padding:0}
 #meter-reset {min-width:48px}
+@media (orientation:portrait) {
+  .meter-controls:has(#meter-advanced[open]) {max-height:70vh;gap:5px;padding-block:8px}
+  .meter-controls:has(#meter-advanced[open]) #meter-adjust summary {padding-block:6px}
+}
+@media (max-height:710px) {
+  .meter-controls {gap:5px;padding-block:8px}
+  #meter-adjust summary {padding-block:6px}
+  #meter-use {min-height:44px}
+}
 @media (orientation:landscape) and (max-height:580px) {
   #light-meter[open] {grid-template-columns:1fr minmax(300px,45%);grid-template-rows:auto minmax(0,1fr)}
   .meter-header {grid-column:1/-1}

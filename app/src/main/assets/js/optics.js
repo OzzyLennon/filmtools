@@ -50,14 +50,22 @@ export function equivalent(seconds, fromIso, fromF, toIso, toF) {
     return positive(result) ? result : null;
 }
 
-// A positive calibration offset asks for more exposure. ND, bellows and film correction come later.
-export function meterExposure(ev100, iso, solve, fixed, correction = 0) {
+// A reflected reading places the measured area in Zone V. Placement is independent of calibration.
+export function meterExposure(ev100, iso, solve, fixed, correction = 0, zone = 5) {
     if (!Number.isFinite(ev100) || !Number.isFinite(correction) || Math.abs(correction)>3 ||
+        !Number.isInteger(zone) || zone<0 || zone>10 ||
         !positive(iso,fixed) || !['time','aperture'].includes(solve)) return null;
-    const ratio = (iso / 100) * 2 ** (ev100 - correction);
+    const ratio = (iso / 100) * 2 ** (ev100 - correction - (zone-5));
     const seconds = solve === 'time' ? fixed ** 2 / ratio : fixed;
     const aperture = solve === 'time' ? fixed : Math.sqrt(seconds * ratio);
     return positive(seconds, aperture) ? {seconds, aperture} : null;
+}
+
+// Average the unrounded EV100 readings before converting to the selected film and camera settings.
+export function meterAverage(samples) {
+    if (!samples.length || !samples.every(Number.isFinite)) return null;
+    const mean=samples.reduce((total,ev)=>total+ev,0)/samples.length;
+    return {mean,span:Math.max(...samples)-Math.min(...samples)};
 }
 
 export function filterFactor(unit, value) {

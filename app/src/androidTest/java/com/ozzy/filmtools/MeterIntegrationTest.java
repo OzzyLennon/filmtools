@@ -69,10 +69,21 @@ public class MeterIntegrationTest {
             await(scenario, "Number(document.querySelector('#meter-f').value)>8");
             evaluate(scenario, "document.querySelector('#meter-minus').click()");
             await(scenario, "document.querySelector('#meter-f').value==='8'");
+            evaluate(scenario, "document.querySelector('#meter-advanced').open=true;"
+                    + "document.querySelector('[data-mode=zone]').click();"
+                    + "document.querySelector('#zone-down').click();document.querySelector('#zone-down').click()");
+            await(scenario, "document.querySelector('#meter-mode-summary').textContent.includes('Zone III')");
+            evaluate(scenario, "document.querySelector('[data-mode=average]').click();"
+                    + "document.querySelector('#meter-sample').click()");
+            await(scenario, "document.querySelectorAll('#meter-samples button').length===1"
+                    + " && !document.querySelector('#meter-sample').disabled");
+            evaluate(scenario, "document.querySelector('#meter-sample').click()");
+            await(scenario, ready+" && document.querySelectorAll('#meter-samples button').length===2");
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.meter_preview).getVisibility()));
             scenario.moveToState(Lifecycle.State.RESUMED);
             await(scenario, ready);
+            assertEquals("0",evaluate(scenario,"document.querySelectorAll('#meter-samples button').length"));
             await(scenario, "document.querySelector('#meter-lock').getAttribute('aria-pressed')==='false'");
             evaluate(scenario, "document.querySelector('#meter-use').click()");
             await(scenario, "!document.querySelector('#light-meter').open && "

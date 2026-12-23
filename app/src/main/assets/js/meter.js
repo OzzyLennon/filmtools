@@ -3,6 +3,7 @@ import { apertureStops, meterExposure, meterStop, shutterReference, shutterSecon
 import { exposureReadout, referenceText } from './utils.js';
 import { exposureSettings } from './calculator.js';
 import { exposure } from './reciprocity.js';
+import { setupMeterModes } from './meter-modes.js';
 
 export function setupMeter(app, lang, transfer, form) {
     const camera=window.Android;
@@ -14,6 +15,7 @@ export function setupMeter(app, lang, transfer, form) {
         const changed=reading?.filmId && reading.filmId!==form.filmSelect.value;
         const prefix=changed ? tr('上次读数 ','Last ') : '';
         $('meter-target').textContent=reading ? prefix+'ISO '+reading.iso+' · f/'+round(Number(reading.aperture),2) : '';
+        $('meter-origin').textContent=reading?.meterNote || '';
     }
     target();
     $('main-content').addEventListener('input',target);
@@ -33,7 +35,9 @@ export function setupMeter(app, lang, transfer, form) {
       </div>
       <div class="meter-controls">
         <div class="spread"><span id="meter-state" role="status"></span><small id="meter-ev"></small></div>
-        <div class="spread"><output id="meter-result">—</output><button class="secondary" id="meter-lock"></button></div>
+        <div class="spread"><output id="meter-result">—</output><button class="secondary" id="meter-lock"></button>
+          <button id="meter-sample" class="secondary" hidden>${tr('＋ 采样','＋ Sample')}</button></div>
+        <details id="meter-advanced"></details>
         <div class="spread">
           <small id="meter-film"></small><button class="link" id="meter-default" hidden></button>
           <select id="meter-solve" aria-label="${tr('计算','Solve for')}"><option value="time">${tr('算快门','Find shutter')}</option>
@@ -79,7 +83,8 @@ export function setupMeter(app, lang, transfer, form) {
         unavailable:tr('相机暂不可用，请关闭其他占用相机的应用后重试。','Camera unavailable. Close other camera apps and retry.')
     };
     let id=0, spot=false, locked=false, ev=null, state='opening', result=null;
-    let settings, defaultIso, apertures, canCalculate=false;
+    let settings, defaultIso, apertures, canCalculate=false, meterNote='';
+    const modes=setupMeterModes(render);
     const bias=read('meterCalibration',0);
     offset.value=Number.isFinite(bias) && Math.abs(bias)<=3 ? bias : 0;
     function setFixed(value) {
@@ -119,21 +124,26 @@ export function setupMeter(app, lang, transfer, form) {
         plus.disabled=meterStop(stops,fixed,1)===null;
         const filmIso=Number(iso.value);
         preset.hidden=!defaultIso || filmIso===defaultIso;
-        result=Number.isSafeInteger(filmIso) ? meterExposure(ev,filmIso,solve.value,fixed,correction) : null;
-        $('meter-ev').textContent=ev===null ? '' : 'EV₁₀₀ '+ev.toFixed(1);
+        const reading=modes.render(ev,locked,spot);
+        meterNote=reading.note;
+        result=Number.isSafeInteger(filmIso) ? meterExposure(reading.ev,filmIso,solve.value,fixed,correction,reading.zone) : null;
+        const source=reading.pointCount && !locked ? tr('当前 ','Live ') : '';
+        $('meter-ev').textContent=ev===null ? '' : source+'EV₁₀₀ '+ev.toFixed(1);
         $('meter-state').textContent=!error.hidden ? tr('未取得读数','No reading') :
-            locked ? tr('已锁定','Locked')+(state==='dim'?' · '+status.dim:'') : status[state];
+            reading.dim ? tr('含暗光采样，请复核','Low-light sample · verify') :
+            locked ? tr('已锁定','Locked')+(state==='dim'?' · '+status.dim:'') :
+            reading.pointCount>=2 && state!=='dim' ? tr('按平均值曝光','Average exposure') : status[state];
         const possible=result && result.aperture>=0.5 && result.aperture<=512 && result.seconds>=1e-6 && result.seconds<=360000;
         $('meter-result').textContent=possible ? (forTime ? exposureReadout(result.seconds,lang) : 'f/'+round(result.aperture,2))
-            : ev===null ? '—' : !iso.value ? tr('请填写 ISO','Enter ISO') : result ? tr('超出范围','Out of range') : tr('检查参数','Check values');
+            : reading.ev===null ? '—' : !iso.value ? tr('请填写 ISO','Enter ISO') : result ? tr('超出范围','Out of range') : tr('检查参数','Check values');
         preview(possible ? result.seconds : null);
         lock.disabled=ev===null;
         lock.textContent=locked ? tr('解锁','Unlock') : tr('锁定','Lock');
         lock.setAttribute('aria-pressed',String(locked));
-        use.disabled=!possible;
+        use.disabled=!possible || !reading.ready;
         for (const key of ['center','spot']) {
             const button=$('meter-'+key);
-            button.disabled=locked || state==='opening' || !error.hidden;
+            button.disabled=locked || reading.pointCount>0 || state==='opening' || !error.hidden;
             button.setAttribute('aria-pressed',String(spot===(key==='spot')));
         }
     }
@@ -147,6 +157,7 @@ export function setupMeter(app, lang, transfer, form) {
     window.addEventListener('resize',position);
     function start() {
         id++;
+        modes.reset();
         locked=false;
         ev=null;
         state='opening';
@@ -158,6 +169,7 @@ export function setupMeter(app, lang, transfer, form) {
     window.onMeterEvent=(session,kind,value)=>{
         if (!dialog.open || session!==id) return;
         if (kind==='regions' || kind==='auto') {
+            if ($('meter-regions').hidden!==(kind==='auto')) modes.clearPoints();
             $('meter-regions').hidden=kind==='auto';
             $('meter-mode-auto').hidden=kind!=='auto';
             if (kind==='auto') spot=false;
@@ -167,11 +179,15 @@ export function setupMeter(app, lang, transfer, form) {
         if (!Object.prototype.hasOwnProperty.call(status,kind)) return;
         if (locked && ['reading','dim','seeking'].includes(kind)) return;
         if (['denied','unsupported','unavailable'].includes(kind)) {
+            modes.reset();
             locked=false;
             error.hidden=false;
             error.querySelector('p').textContent=status[kind];
         }
-        if (kind==='paused' || kind==='opening') locked=false;
+        if (kind==='paused' || kind==='opening') {
+            locked=false;
+            modes.reset();
+        }
         if (kind==='opening') { error.hidden=true; position(); }
         state=kind;
         ev=['reading','dim'].includes(kind) && Number.isFinite(value) ? value : null;
@@ -195,6 +211,7 @@ export function setupMeter(app, lang, transfer, form) {
         start();
     };
     dialog.onclose=()=>{
+        modes.reset();
         camera.stopMeter(id);
         camera.setSystemUITheme?.(document.documentElement.dataset.theme);
     };
@@ -203,6 +220,7 @@ export function setupMeter(app, lang, transfer, form) {
     error.querySelector('button').onclick=start;
     for (const key of ['center','spot']) $('meter-'+key).onclick=()=>{
         if (spot===(key==='spot')) return;
+        modes.clearPoints();
         spot=key==='spot';
         state='seeking';
         ev=null;
@@ -212,6 +230,13 @@ export function setupMeter(app, lang, transfer, form) {
     lock.onclick=()=>{
         locked=!locked;
         if (!locked) { ev=null; state='seeking'; }
+        render();
+    };
+    $('meter-sample').onclick=()=>{
+        if (!modes.capture(ev,state==='dim')) return;
+        locked=false;
+        ev=null;
+        state='seeking';
         render();
     };
     preset.onclick=()=>{ iso.value=defaultIso; render(); };
@@ -230,7 +255,7 @@ export function setupMeter(app, lang, transfer, form) {
     use.onclick=()=>{
         if (use.disabled || !result) return;
         dialog.close();
-        transfer(result.seconds,iso.value,String(Number(result.aperture.toPrecision(8))),form.filmSelect.value);
+        transfer(result.seconds,iso.value,String(Number(result.aperture.toPrecision(8))),form.filmSelect.value,meterNote);
         if (canCalculate) form.calculateBtn.click();
     };
 }
