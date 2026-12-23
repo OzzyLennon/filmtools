@@ -1,14 +1,19 @@
 import { $, tr, read, write, round } from './common.js';
-import { meterExposure, shutterSeconds } from './optics.js';
-import { exposureReadout } from './utils.js';
+import { apertureStops, meterExposure, meterStop, shutterReference, shutterSeconds } from './optics.js';
+import { exposureReadout, referenceText } from './utils.js';
+import { exposureSettings } from './calculator.js';
+import { exposure } from './reciprocity.js';
 
-export function setupMeter(app, lang, transfer) {
+export function setupMeter(app, lang, transfer, form) {
     const camera=window.Android;
     if (!camera?.startMeter) return;
     const open=$('open-meter'), dialog=$('light-meter');
     open.hidden=false;
     function target() {
-        $('meter-target').textContent=app.transfer ? 'ISO '+app.transfer.iso+' · f/'+round(Number(app.transfer.aperture),2) : '';
+        const reading=app.transfer;
+        const changed=reading?.filmId && reading.filmId!==form.filmSelect.value;
+        const prefix=changed ? tr('上次读数 ','Last ') : '';
+        $('meter-target').textContent=reading ? prefix+'ISO '+reading.iso+' · f/'+round(Number(reading.aperture),2) : '';
     }
     target();
     $('main-content').addEventListener('input',target);
@@ -29,13 +34,23 @@ export function setupMeter(app, lang, transfer) {
       <div class="meter-controls">
         <div class="spread"><span id="meter-state" role="status"></span><small id="meter-ev"></small></div>
         <div class="spread"><output id="meter-result">—</output><button class="secondary" id="meter-lock"></button></div>
-        <small id="meter-film"></small>
-        <div class="triple">
-          <label>${tr('胶片 ISO','Film ISO')}<input id="meter-iso" inputmode="numeric" type="number" min="1" step="1"></label>
-          <label id="meter-f-label">${tr('光圈 f/','Aperture f/')}<input id="meter-f" type="number" min="0" step="any" inputmode="decimal"></label>
-          <label id="meter-t-label" hidden>${tr('快门 (秒)','Shutter (s)')}<input id="meter-t" type="text" value="1/125" maxlength="16"></label>
-          <label>${tr('计算','Solve for')}<select id="meter-solve"><option value="time">${tr('快门','Shutter')}</option>
-            <option value="aperture">${tr('光圈','Aperture')}</option></select></label>
+        <div class="spread">
+          <small id="meter-film"></small><button class="link" id="meter-default" hidden></button>
+          <select id="meter-solve" aria-label="${tr('计算','Solve for')}"><option value="time">${tr('算快门','Find shutter')}</option>
+            <option value="aperture">${tr('算光圈','Find aperture')}</option></select>
+        </div>
+        <div class="pair meter-settings">
+          <label>${tr('胶片 ISO','Film ISO')}<input id="meter-iso" inputmode="numeric" type="number" min="1" step="1" placeholder="${tr('请填写','Enter ISO')}"></label>
+          <div>
+            <label for="meter-f" id="meter-f-label">${tr('光圈 f/','Aperture f/')}</label>
+            <label for="meter-t" id="meter-t-label" hidden>${tr('快门 (秒)','Shutter (s)')}</label>
+            <div class="input-stepper">
+              <button id="meter-minus" class="stepper-btn stepper-minus" aria-label="${tr('减小数值','Decrease value')}">−</button>
+              <input id="meter-f" class="input" type="number" min="0" step="any" inputmode="decimal">
+              <input id="meter-t" class="input" type="text" value="1/125" maxlength="16" hidden>
+              <button id="meter-plus" class="stepper-btn stepper-plus" aria-label="${tr('增大数值','Increase value')}">+</button>
+            </div>
+          </div>
         </div>
         <details id="meter-adjust">
           <summary>${tr('曝光校准','Calibration')} <strong id="meter-bias"></strong></summary>
@@ -43,11 +58,16 @@ export function setupMeter(app, lang, transfer) {
             <button id="meter-reset" class="link">${tr('归零','Reset')}</button></div>
           <p class="help">${tr('对准相同的均匀表面，锁定后与测光表对比。正值增加曝光，校准只在本机保存。','Lock on a uniform surface and compare with a reference meter. Positive values add exposure. Saved on this device.')}</p>
         </details>
-        <p class="help">${tr('请核对胶片 ISO。读数仅供参考，未计入 ND、皮腔和倒易律。','Check film ISO. Estimate before ND, bellows and reciprocity corrections.')}</p>
-        <button class="btn-primary btn-full" id="meter-use">${tr('带入曝光补偿页 →','Use in Exposure →')}</button>
+        <div id="meter-preview">
+          <div class="spread"><small id="meter-factors"></small><strong id="meter-corrected"></strong></div>
+          <small id="meter-reference" hidden></small>
+        </div>
+        <button class="btn-primary btn-full" id="meter-use"></button>
       </div>`;
     const finder=$('meter-finder'), error=$('meter-error'), lock=$('meter-lock'), use=$('meter-use');
     const iso=$('meter-iso'), aperture=$('meter-f'), time=$('meter-t'), solve=$('meter-solve'), offset=$('meter-offset');
+    const preset=$('meter-default'), minus=$('meter-minus'), plus=$('meter-plus');
+    const shutters=app.shutterStops;
     const status={
         opening:tr('正在打开相机…','Opening camera…'),
         seeking:tr('等待曝光稳定…','Waiting for exposure…'),
@@ -59,27 +79,54 @@ export function setupMeter(app, lang, transfer) {
         unavailable:tr('相机暂不可用，请关闭其他占用相机的应用后重试。','Camera unavailable. Close other camera apps and retry.')
     };
     let id=0, spot=false, locked=false, ev=null, state='opening', result=null;
+    let settings, defaultIso, apertures, canCalculate=false;
     const bias=read('meterCalibration',0);
     offset.value=Number.isFinite(bias) && Math.abs(bias)<=3 ? bias : 0;
+    function setFixed(value) {
+        if (value===null) return;
+        if (solve.value==='time') aperture.value=String(Number(value.toPrecision(8)));
+        else time.value=value<1 && Number.isInteger(1/value) ? '1/'+1/value : String(Number(value.toPrecision(8)));
+    }
+    function preview(t) {
+        const {film,nd,focal,extension,error}=settings;
+        const corrected=t && !error ? exposure(film,t,nd,focal,extension) : null;
+        const issue=error || (t && !corrected ? 'errorOutOfRange' : null);
+        const factors=[];
+        if (nd>1) factors.push('ND +'+round(Math.log2(nd))+' EV');
+        if (extension>focal) factors.push(lang.bellowsFactor+' +'+round(2*Math.log2(extension/focal))+' EV');
+        if (corrected?.stops>0) factors.push(tr('倒易律','Reciprocity'));
+        const hint=issue ? lang[issue].title || lang[issue] : tr('读数仅供参考，请核对胶片 ISO','Estimate only · check film ISO');
+        $('meter-factors').textContent=factors.join(' · ') || hint;
+        const label=corrected?.estimated ? tr('估算 ','Est. ') : tr('补偿后 ','Adjusted ');
+        $('meter-corrected').textContent=!factors.length ? '' : issue ? hint :
+            corrected ? label+exposureReadout(corrected.seconds,lang) : '';
+        const reference=solve.value==='time' && corrected && shutterReference(shutters,corrected.seconds);
+        $('meter-reference').hidden=!reference;
+        $('meter-reference').textContent=reference ? tr('常用快门 ','Nearest shutter ')+referenceText(reference,lang) : '';
+        $('meter-factors').parentElement.hidden=!!reference && !factors.length;
+        canCalculate=!!corrected;
+        use.textContent=issue ? tr('仅带入测光时间 →','Use reading only →') : tr('带入并计算 →','Use and calculate →');
+    }
     function render() {
         const forTime=solve.value==='time';
-        $('meter-t-label').hidden=forTime;
-        $('meter-f-label').hidden=!forTime;
+        time.hidden=$('meter-t-label').hidden=forTime;
+        aperture.hidden=$('meter-f-label').hidden=!forTime;
         const correction=Number(offset.value);
         $('meter-bias').textContent=(correction>0?'+':'')+correction.toFixed(1)+' EV';
         const fixed=forTime ? Number(aperture.value) : shutterSeconds(time.value);
+        const stops=forTime ? apertures : shutters;
+        minus.disabled=meterStop(stops,fixed,-1)===null;
+        plus.disabled=meterStop(stops,fixed,1)===null;
         const filmIso=Number(iso.value);
+        preset.hidden=!defaultIso || filmIso===defaultIso;
         result=Number.isSafeInteger(filmIso) ? meterExposure(ev,filmIso,solve.value,fixed,correction) : null;
         $('meter-ev').textContent=ev===null ? '' : 'EV₁₀₀ '+ev.toFixed(1);
         $('meter-state').textContent=!error.hidden ? tr('未取得读数','No reading') :
             locked ? tr('已锁定','Locked')+(state==='dim'?' · '+status.dim:'') : status[state];
         const possible=result && result.aperture>=0.5 && result.aperture<=512 && result.seconds>=1e-6 && result.seconds<=360000;
-        const t=result?.seconds;
-        const denominator=Math.round(1/t);
-        const speed=t>0 && t<=0.1 && Math.abs(t*denominator-1)>1e-7
-            ? '≈1/'+denominator+' s' : exposureReadout(t,lang);
-        $('meter-result').textContent=possible ? (forTime ? speed : 'f/'+round(result.aperture,2))
-            : ev===null ? '—' : result ? tr('超出范围','Out of range') : tr('检查参数','Check values');
+        $('meter-result').textContent=possible ? (forTime ? exposureReadout(result.seconds,lang) : 'f/'+round(result.aperture,2))
+            : ev===null ? '—' : !iso.value ? tr('请填写 ISO','Enter ISO') : result ? tr('超出范围','Out of range') : tr('检查参数','Check values');
+        preview(possible ? result.seconds : null);
         lock.disabled=ev===null;
         lock.textContent=locked ? tr('解锁','Unlock') : tr('锁定','Lock');
         lock.setAttribute('aria-pressed',String(locked));
@@ -131,8 +178,13 @@ export function setupMeter(app, lang, transfer) {
         render();
     };
     open.onclick=()=>{
+        const filmId=form.filmSelect.value;
+        settings=exposureSettings(form,app);
+        apertures=apertureStops(Number($('increment').value));
+        defaultIso=app.films.find(f=>f.id===filmId)?.meterIso;
         $('meter-film').textContent=$('choose-film').textContent;
-        iso.value=app.transfer?.iso || $('to-iso').value || '100';
+        preset.textContent=defaultIso ? tr('恢复 ','Reset ')+defaultIso : '';
+        iso.value=app.transfer?.filmId===filmId && filmId!=='custom' ? app.transfer.iso : defaultIso ?? '';
         aperture.value=app.transfer?.aperture || $('to-f').value || '8';
         solve.value='time';
         spot=false;
@@ -162,12 +214,23 @@ export function setupMeter(app, lang, transfer) {
         if (!locked) { ev=null; state='seeking'; }
         render();
     };
+    preset.onclick=()=>{ iso.value=defaultIso; render(); };
+    for (const [button,direction] of [[minus,-1],[plus,1]]) button.onclick=()=>{
+        const forTime=solve.value==='time';
+        setFixed(meterStop(forTime ? apertures : shutters,forTime ? Number(aperture.value) : shutterSeconds(time.value),direction));
+        render();
+    };
+    solve.oninput=()=>{
+        if (!result || use.disabled) return;
+        setFixed(solve.value==='time' ? meterStop(apertures,result.aperture) : meterStop(shutters,result.seconds));
+    };
     dialog.oninput=render;
     offset.onchange=()=>write('meterCalibration',Number(offset.value));
     $('meter-reset').onclick=()=>{ offset.value='0'; offset.onchange(); render(); };
     use.onclick=()=>{
         if (use.disabled || !result) return;
         dialog.close();
-        transfer(result.seconds,iso.value,String(Number(result.aperture.toPrecision(8))));
+        transfer(result.seconds,iso.value,String(Number(result.aperture.toPrecision(8))),form.filmSelect.value);
+        if (canCalculate) form.calculateBtn.click();
     };
 }

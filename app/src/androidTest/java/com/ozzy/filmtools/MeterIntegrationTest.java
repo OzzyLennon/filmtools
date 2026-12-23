@@ -56,12 +56,19 @@ public class MeterIntegrationTest {
                     + "document.querySelector('#meter-iso').value=100;document.querySelector('#meter-f').value=8");
             String ready = "!document.querySelector('#meter-use').disabled";
             await(scenario, ready);
+            // The live shutter hint must not repeatedly resize the finder and restart AE.
+            SystemClock.sleep(800);
+            assertEquals("true",evaluate(scenario, ready));
             scenario.onActivity(a -> {
                 View preview = a.findViewById(R.id.meter_preview);
                 assertTrue(preview.isShown() && preview.getWidth()>100 && preview.getHeight()>100);
             });
             evaluate(scenario, "document.querySelector('#meter-lock').click()");
             await(scenario, "document.querySelector('#meter-lock').getAttribute('aria-pressed')==='true'");
+            evaluate(scenario, "document.querySelector('#meter-plus').click()");
+            await(scenario, "Number(document.querySelector('#meter-f').value)>8");
+            evaluate(scenario, "document.querySelector('#meter-minus').click()");
+            await(scenario, "document.querySelector('#meter-f').value==='8'");
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.meter_preview).getVisibility()));
             scenario.moveToState(Lifecycle.State.RESUMED);
@@ -70,6 +77,7 @@ public class MeterIntegrationTest {
             evaluate(scenario, "document.querySelector('#meter-use').click()");
             await(scenario, "!document.querySelector('#light-meter').open && "
                     + "document.querySelector('#meter-target').textContent.includes('ISO 100')");
+            await(scenario, "!!document.querySelector('#animated-result')");
             SystemClock.sleep(250);
             scenario.onActivity(a -> assertEquals(View.GONE, a.findViewById(R.id.meter_preview).getVisibility()));
         }

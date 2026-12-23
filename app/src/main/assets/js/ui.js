@@ -1,8 +1,8 @@
 import { action, node, tr } from './common.js';
 import { grades } from './library.js';
 import { bracket } from './reciprocity.js';
-import { grade } from './optics.js';
-import { exposureReadout, triggerHaptic, playTick } from './utils.js';
+import { grade, shutterReference } from './optics.js';
+import { exposureReadout, referenceText, triggerHaptic, playTick } from './utils.js';
 
 const MAX_TIMER_SECONDS = 100 * 3600;
 
@@ -71,9 +71,13 @@ export function showMessage(area, type, titleKey, content, finalTime, appData, s
             button.addEventListener('click', () => startTimer(finalTime));
             card.appendChild(button);
         } else {
-            const hint = document.createElement('p');
-            hint.textContent = finalTime < 1 ? lang.shortTimer : lang.longTimer;
-            card.appendChild(hint);
+            const reference=shutterReference(appData.shutterStops,finalTime);
+            if (reference) {
+                const hint=node('p',tr('常用快门 ','Nearest shutter ')+referenceText(reference,lang),'shutter-reference');
+                card.querySelector('#animated-result').after(hint);
+            } else {
+                card.append(node('p', finalTime < 1 ? lang.shortTimer : lang.longTimer));
+            }
         }
         card.append(action(tr('记录到胶卷','Log frame'),()=>appData.record(),'secondary full mt-4'));
         card.append(bracketPanel(appData.lastExposure, lang, startTimer, appData.record));

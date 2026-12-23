@@ -27,19 +27,38 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 ### 第一次使用
 
-1. 在「曝光补偿」页手动输入测得的曝光时间，或点「相机测光」使用手机后置相机。已有数码相机的测光参数时，也可以在「工具 → 等效曝光」换算 ISO 和光圈，再点「带入曝光补偿页」。
-2. 选胶片，再填尚未计入测光的 ND 和皮腔补偿。「清除补偿」会清空 ND、叠加滤镜和皮腔参数，保留胶片和测光时间。点胶片旁的等级可查看来源、适用范围和对比曲线。A 为厂商数据，B 为换算，C 为试拍参考，D 为待核验，U 为自定义。
+1. 在「曝光补偿」页选胶片，填入尚未计入测光的 ND 和皮腔补偿。「清除补偿」会清空 ND、叠加滤镜和皮腔参数，保留胶片和测光时间。点胶片旁的等级可查看来源、适用范围和对比曲线。A 为厂商数据，B 为换算，C 为试拍参考，D 为待核验，U 为自定义。
+2. 手动输入测得的曝光时间，或点「相机测光」使用手机后置相机。已有数码相机的测光参数时，也可以在「工具 → 等效曝光」换算 ISO 和光圈，再点「带入曝光补偿页」。
 3. 计算后可启动计时或记录到胶卷。展开「包围曝光」，选择 ±1/3、±1/2 或 ±1 EV，可分别计时或记录三张照片。计时中长按一秒停止，完成后点按结束。通知栏也提供停止操作。计时总长含预备时间，范围为 1 秒至 100 小时。强制停止应用或设备重启会中断计时。
 4. 暗房时长可填整数秒或 `分:秒`，例如 `270` 与 `4:30` 等长。全角数字和冒号会自动转为半角，冒号后须填两位秒数（00 至 59）。空白或 0 跳过，搅动间隔按整数秒填写且应小于该阶段时长。最多 30 个有效阶段，保存配方后可重复使用。
 
 ### 相机测光（试用）
 
 1. 打开「相机测光」后按需授权。取景时让被测区域对准画面中心。支持指定测光区域的后摄可以切换「中央重点」和「点测光」，其余机型显示「相机自动」。
-2. 填写胶片实际使用的 ISO 和光圈，读出快门。也可以切换到计算光圈，输入快门（如 `1/125`）。请自行核对 ISO，胶片名称不会自动改变 ISO。
-3. 等待读数稳定后点「锁定」，可重新构图、修改拍摄参数或展开「曝光校准」。按「带入曝光补偿页」填入测光时间，核对已有的 ND 和皮腔设置后再计算。关闭或切到后台会释放相机，回到取景时需重新测光。
-4. 首次使用建议在均匀光线下对准同一块灰卡，与可信的测光表按相同 ISO 和光圈对比。若手机给出 1/125 秒而参考值约 1/60 秒，将校准调到 +1 EV。校准仅保存在本机，不随备份迁移。
+2. 核对胶片 ISO。多数预设会填入建议起始值，可按实际拍摄需要修改，点「恢复」回到建议值。ISO 留空时请手填。若上次带入的相机读数仍在，且胶片型号相同，会沿用那次的 ISO。换片后原测光时间保留，标为「上次读数」，请按新胶片重新测光。
+3. 在「算快门」下调光圈，在「算光圈」下调快门。点 − / + 逐档调整，或直接输入光圈数值、快门秒数或分数（如 `1/125`）。有读数时切换模式会选用邻近的常用档。点「锁定」后仍可调参数。关闭或切到后台会释放相机，回到取景时需重新测光。
+4. 大字显示基础读数，底部预览已有 ND、皮腔和倒易律补偿的效果。点「带入并计算」查看完整结果。若参数无效或超出胶片数据范围，可点「仅带入测光时间」，回到曝光页检查设置。
+5. 首次使用建议在均匀光线下对准同一块灰卡，锁定后与可信的测光表按相同 ISO 和光圈对比。若手机给出 1/125 秒而参考值约 1/60 秒，将「曝光校准」调到 +1 EV。校准仅保存在本机，不随备份迁移。
 
 手机自动曝光会受场景、暗光和设备处理影响。重要拍摄请先比对测光表或包围曝光。相机不可用、权限被拒绝或缺少关键曝光数据时，仍可手动输入。
+
+### 选择快门与记卷
+
+补偿后的读数短于 1 秒时，如果读数落在两个常用快门之间，结果页会给出更接近的一档。相机测光在「算快门」模式下也会显示这条提示。例如算出 1/64 秒，拨到 1/60 秒会多曝光约 0.09 EV。请以相机实际支持的档位为准。
+
+点「记录到胶卷」后，默认保留原始计算值。若拍摄时用了建议档位，点「用 1/60 秒」即可更新实际曝光和总补偿，保存前可点「恢复原值」。也可以直接输入其他秒数或分数。点进时间框可查看完整数值。记录里的调整只影响这一张照片。
+
+### 测光开发路线
+
+| 功能 | 进度 | 使用说明或计划 |
+| --- | --- | --- |
+| 中央重点测光、点测光 | 首版已实现 | 需后摄支持指定自动曝光区域，否则使用「相机自动」。测光精度仍需真机验证。 |
+| ISO、光圈、快门联动 | 首版已实现 | 设置 ISO，固定光圈求快门，或固定快门求光圈。 |
+| 测光锁定、EV 偏差校准 | 首版已实现 | 锁定后可调整参数，校准值保存在本机。 |
+| 一键带入曝光补偿 | 首版已实现 | 带入基础读数并计算 ND、皮腔和倒易律补偿。 |
+| 分区测光（Zone System） | 后续开发 | 锁定读数后，按需选择目标分区并查看曝光变化。 |
+| 多点测光平均 | 后续开发 | 采集多个位置的读数，查看平均值和明暗跨度。 |
+| 实时直方图 | 暂缓 | 保留简洁的取景界面。 |
 
 ### 数据与迁移
 
@@ -47,9 +66,11 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 ## English
 
-FilmTools is an offline Android toolkit for film photographers. In **Exposure**, enter a time manually or choose **Camera meter** to estimate exposure from the rear camera. Check film ISO, choose an aperture or shutter speed, lock the reading and transfer it. Center and spot modes require camera support. Compare with a reference meter before important shots, especially in low light. Positive calibration adds exposure and stays on this device.
+FilmTools is an offline Android toolkit for film photographers. In **Exposure**, choose a film and enter a time manually or open **Camera meter**. Check the suggested ISO or enter your own. Lock the reading and use − / + to step through apertures or shutter speeds. Check the correction preview, then tap **Use and calculate**. Center and spot modes require camera support. Compare with a reference meter before important shots, especially in low light. Positive calibration adds exposure and stays on this device.
 
 Apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
+
+For short exposures, **Nearest shutter** shows a common dial setting and its EV difference from the corrected time. A positive value means more exposure. **Log frame** keeps the calculated time until you choose the suggested setting or enter the shutter speed you used. Tap **Restore original** to undo the suggestion before saving.
 
 Open **Calculation details** to see the exposure time to the nearest millisecond. Use **Bracket exposures** to time and log individual frames at ±1/3, ±1/2 or ±1 EV. Each frame gets its own reciprocity correction. Set an optional roll capacity to track remaining frames.
 

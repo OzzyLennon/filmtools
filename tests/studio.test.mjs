@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterExposure, shutterSeconds } from '../app/src/main/assets/js/optics.js';
+import { apertureStops, depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterExposure, meterStop, shutterInput, shutterReference, shutterSeconds } from '../app/src/main/assets/js/optics.js';
 import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
 import { csv, validBackup, validFilm, validPlan, validRoll } from '../app/src/main/assets/js/records.js';
 import { clockSeconds, phaseAt } from '../app/src/main/assets/js/schedule.js';
@@ -21,6 +21,43 @@ test('equivalence, filter units and optical order', () => {
     assert.equal(stack,80);
     assert.equal(filterFactor('factor',0.5),null);
     assert.equal(exposure({p:1.3},seconds,stack,100,200).seconds,320**1.3);
+});
+
+test('meter presets use explicit exposure indices, never film or product numbers', () => {
+    assert.equal(film('ilford_hp5_plus').meterIso,400);
+    assert.equal(film('ilford_fp4_plus').meterIso,125);
+    assert.equal(film('kodak_vision3_250d').meterIso,250);
+    for (const id of ['custom','efke_ir_820_aura','efke_25_50_100','fuji_supreria_200_400'])
+        assert.equal(film(id).meterIso,undefined);
+    for (const f of db.films.filter(f=>f.meterIso!==undefined))
+        assert.ok(Number.isSafeInteger(f.meterIso) && f.meterIso>0);
+});
+
+test('meter steps follow aperture settings, preserve manual values outside the dial and compare stops in EV', () => {
+    const stops=apertureStops(1);
+    assert.equal(meterStop(stops,8,1),11);
+    assert.equal(meterStop(stops,7.1,-1),5.6);
+    assert.equal(meterStop(stops,1.7),1.8);
+    assert.equal(meterStop(stops,64,1),null);
+    assert.equal(meterStop(stops,90),90);
+    assert.equal(meterStop(stops,NaN,1),null);
+    assert.equal(meterStop(apertureStops(2),8,1),9.51);
+    assert.equal(meterStop(apertureStops(3),8,-1),7.13);
+    assert.equal(meterStop([1/60,1/30],1/41),1/30);
+});
+
+test('nearest usable shutter is chosen in EV and never replaces the recorded seconds', () => {
+    const stops=[1/125,1/60,1/30,1/15,1/8,1/4,1/2,1];
+    const slower=shutterReference(stops,1/64);
+    assert.equal(slower.seconds,1/60);
+    close(slower.ev,Math.log2(64/60));
+    const faster=shutterReference(stops,1/50);
+    assert.equal(faster.seconds,1/60);
+    assert.ok(faster.ev<0);
+    assert.equal(shutterReference(stops,0.9).seconds,1);
+    for (const t of [0,NaN,1/250,1/60,1,20]) assert.equal(shutterReference(stops,t),null);
+    assert.equal(shutterInput(1/64),'1/64');
+    for (const t of [1/125,1/60,1/60+1e-14,Math.PI,1.23e-8]) assert.equal(shutterSeconds(shutterInput(t)),t);
 });
 
 test('camera EV maps to film ISO, aperture and shutter before optical corrections', () => {

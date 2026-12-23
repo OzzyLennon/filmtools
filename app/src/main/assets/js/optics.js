@@ -1,5 +1,42 @@
 const positive = (...nums) => nums.every(n => Number.isFinite(n) && n > 0);
 
+export function apertureStops(steps) {
+    const common=[1,1.4,2,2.8,4,5.6,8,11,16,22,32,45,64];
+    if (steps!==2 && steps!==3) return [0.95,1,1.2,1.4,1.8,...common.slice(2)];
+    return Array.from({length:(common.length-1)*steps+1},(_,i)=>
+        i%steps===0 ? common[i/steps] : Number((2**(i/(2*steps))).toFixed(2)));
+}
+
+// Stops are sorted by increasing f-number or exposure time. Compare distances in EV.
+export function meterStop(stops, value, direction=0) {
+    if (!positive(value)) return null;
+    if (direction>0) return stops.find(stop=>stop>value) ?? null;
+    if (direction<0) {
+        for (let i=stops.length-1;i>=0;i--) if (stops[i]<value) return stops[i];
+        return null;
+    }
+    if (value<stops[0] || value>stops[stops.length-1]) return value;
+    return stops.reduce((a,b)=>Math.abs(Math.log2(b/value))<Math.abs(Math.log2(a/value)) ? b : a);
+}
+
+// Use exact reciprocal notation only when it round-trips to the original time.
+export function shutterInput(seconds) {
+    const denominator=Math.round(1/seconds);
+    if (denominator>1 && Number.isSafeInteger(denominator) && 1/denominator===seconds) return '1/'+denominator;
+    // The editable seconds field accepts decimal numbers and fractions, not exponents.
+    const text=String(seconds);
+    return text.includes('e') ? seconds.toLocaleString('en-US',{useGrouping:false,maximumSignificantDigits:17}) : text;
+}
+
+// A dial suggestion never changes the exposure used for correction, timing or logging.
+export function shutterReference(stops, seconds) {
+    if (!positive(seconds) || seconds>=1 || seconds<stops[0]) return null;
+    const nearest=meterStop(stops,seconds);
+    const ev=Math.log2(nearest/seconds);
+    if (Math.abs(ev)<1e-7) return null;
+    return {seconds:nearest,ev};
+}
+
 export function shutterSeconds(value) {
     const s = String(value).trim();
     if (!/^(?:\d+\.?\d*|\.\d+)(?:\s*\/\s*\d+)?$/.test(s)) return NaN;

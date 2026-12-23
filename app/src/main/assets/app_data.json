@@ -3,6 +3,7 @@
     "films": [
       {
         "id": "adox_chs_100",
+        "meterIso": 100,
         "name": "ADOX CHS 100 I",
         "source": "ADOX CHS 100 I",
         "points": [
@@ -27,6 +28,7 @@
       },
       {
         "id": "adox_chs_100_ii",
+        "meterIso": 100,
         "name": "ADOX CHS 100 II",
         "source": "ADOX CHS 100 II",
         "points": [
@@ -199,6 +201,7 @@
       },
       {
         "id": "arista_edu_100",
+        "meterIso": 100,
         "name": "Arista EDU 100",
         "points": [
           [
@@ -343,6 +346,7 @@
       },
       {
         "id": "arista_edu_200",
+        "meterIso": 200,
         "name": "Arista EDU 200",
         "points": [
           [
@@ -487,6 +491,7 @@
       },
       {
         "id": "bergger_pancro_400",
+        "meterIso": 400,
         "name": "Bergger Pancro 400",
         "source": "BERGGER",
         "stops": [
@@ -507,6 +512,7 @@
       },
       {
         "id": "cinestill_50d",
+        "meterIso": 50,
         "name": "CineStill 50D",
         "source": "CineStill",
         "p": 1.3,
@@ -515,6 +521,7 @@
       },
       {
         "id": "cinestill_800t",
+        "meterIso": 800,
         "name": "CineStill 800T",
         "source": "CineStill",
         "p": 1.3,
@@ -755,6 +762,7 @@
       },
       {
         "id": "fomapan_100",
+        "meterIso": 100,
         "name": "Fomapan 100 Classic",
         "source": "FOMA",
         "minSeconds": 0.001,
@@ -780,6 +788,7 @@
       },
       {
         "id": "fomapan_200",
+        "meterIso": 200,
         "name": "Fomapan 200 Creative",
         "source": "FOMA",
         "minSeconds": 0.001,
@@ -805,6 +814,7 @@
       },
       {
         "id": "fomapan_400",
+        "meterIso": 400,
         "name": "Fomapan 400 Action",
         "source": "FOMA",
         "minSeconds": 0.001,
@@ -830,6 +840,7 @@
       },
       {
         "id": "fuji_64t",
+        "meterIso": 64,
         "name": "Fuji 64T Type II",
         "source": "FUJIFILM RTP II",
         "ref": "64t",
@@ -851,6 +862,7 @@
       },
       {
         "id": "fuji_astia_100",
+        "meterIso": 100,
         "name": "Fuji Astia 100",
         "points": [
           [
@@ -935,6 +947,7 @@
       },
       {
         "id": "fuji_fp100c",
+        "meterIso": 100,
         "name": "Fuji FP100C",
         "source": "FUJIFILM FP-100C",
         "ref": "fpnew",
@@ -958,6 +971,7 @@
       },
       {
         "id": "fuji_neopan_acros_100",
+        "meterIso": 100,
         "name": "Fuji Neopan Acros 100",
         "source": "FUJIFILM ACROS",
         "step": {
@@ -969,6 +983,7 @@
       },
       {
         "id": "fuji_provia_400f",
+        "meterIso": 400,
         "name": "Fuji Provia 400F",
         "source": "FUJIFILM RHP III",
         "ref": "r400f",
@@ -997,6 +1012,7 @@
       },
       {
         "id": "fuji_provia_400x",
+        "meterIso": 400,
         "name": "Fuji Provia 400X",
         "source": "FUJIFILM RXP",
         "ref": "r400x",
@@ -1157,6 +1173,7 @@
       },
       {
         "id": "fuji_velvia_100_100f",
+        "meterIso": 100,
         "name": "Fujifilm Velvia 100F",
         "source": "FUJIFILM RVP F",
         "minSeconds": 0.00025,
@@ -1180,6 +1197,7 @@
       },
       {
         "id": "fujifilm_acros_100_ii",
+        "meterIso": 100,
         "name": "Fujifilm Neopan Acros 100 II",
         "source": "FUJIFILM ACROS",
         "step": {
@@ -1191,6 +1209,7 @@
       },
       {
         "id": "fujifilm_pro_160ns",
+        "meterIso": 160,
         "name": "Fujifilm PRO 160NS",
         "source": "FUJIFILM PRO 160 NS",
         "minSeconds": 0.00025,
@@ -1208,6 +1227,7 @@
       },
       {
         "id": "fujifilm_provia_100f",
+        "meterIso": 100,
         "name": "Fujifilm Provia 100F",
         "source": "FUJIFILM RDP III",
         "minSeconds": 0.00025,
@@ -1226,6 +1246,7 @@
       },
       {
         "id": "fujifilm_velvia_100",
+        "meterIso": 100,
         "name": "Fujifilm Velvia 100",
         "source": "FUJIFILM RVP100",
         "minSeconds": 0.00025,
@@ -1254,6 +1275,7 @@
       },
       {
         "id": "fujifilm_velvia_50",
+        "meterIso": 50,
         "name": "Fujifilm Velvia 50",
         "source": "FUJIFILM RVP50",
         "minSeconds": 0.00025,
@@ -1287,6 +1309,7 @@
       },
       {
         "id": "ilford_delta_100",
+        "meterIso": 100,
         "name": "Ilford Delta 100 Professional",
         "source": "ILFORD / HARMAN",
         "p": 1.26,
@@ -1294,6 +1317,7 @@
       },
       {
         "id": "ilford_delta_3200",
+        "meterIso": 3200,
         "name": "Ilford Delta 3200 Professional",
         "source": "ILFORD / HARMAN",
         "p": 1.33,
@@ -1301,6 +1325,7 @@
       },
       {
         "id": "ilford_delta_400",
+        "meterIso": 400,
         "name": "Ilford Delta 400 Professional",
         "source": "ILFORD / HARMAN",
         "p": 1.41,
@@ -1308,6 +1333,7 @@
       },
       {
         "id": "ilford_fp4_plus",
+        "meterIso": 125,
         "name": "Ilford FP4 Plus",
         "source": "ILFORD / HARMAN",
         "p": 1.26,
@@ -1315,6 +1341,7 @@
       },
       {
         "id": "ilford_hp5_plus",
+        "meterIso": 400,
         "name": "Ilford HP5 Plus",
         "source": "ILFORD / HARMAN",
         "p": 1.31,
@@ -1329,6 +1356,7 @@
       },
       {
         "id": "ilford_pan_f_plus",
+        "meterIso": 50,
         "name": "Ilford Pan F Plus",
         "source": "ILFORD / HARMAN",
         "p": 1.33,
@@ -1336,6 +1364,7 @@
       },
       {
         "id": "ilford_sfx_200",
+        "meterIso": 200,
         "name": "Ilford SFX 200",
         "source": "ILFORD / HARMAN",
         "p": 1.43,
@@ -1343,6 +1372,7 @@
       },
       {
         "id": "ilford_xp2",
+        "meterIso": 400,
         "name": "Ilford XP2",
         "source": "ILFORD / HARMAN",
         "p": 1.31,
@@ -1350,6 +1380,7 @@
       },
       {
         "id": "kentmere_pan_100",
+        "meterIso": 100,
         "name": "Kentmere Pan 100",
         "source": "ILFORD / HARMAN",
         "p": 1.26,
@@ -1357,6 +1388,7 @@
       },
       {
         "id": "kentmere_pan_400",
+        "meterIso": 400,
         "name": "Kentmere Pan 400",
         "source": "ILFORD / HARMAN",
         "p": 1.3,
@@ -1364,6 +1396,7 @@
       },
       {
         "id": "kodak_ektachrome_100d_5294",
+        "meterIso": 100,
         "name": "Kodak Ektachrome 100D (5294)",
         "points": [
           [
@@ -1487,6 +1520,7 @@
       },
       {
         "id": "kodak_ektachrome_e100",
+        "meterIso": 100,
         "name": "Kodak Ektachrome E100",
         "source": "Kodak E-4000",
         "minSeconds": 0.0001,
@@ -1606,6 +1640,7 @@
       },
       {
         "id": "kodak_ektar_100",
+        "meterIso": 100,
         "name": "Kodak Ektar 100",
         "points": [
           [
@@ -1749,6 +1784,7 @@
       },
       {
         "id": "kodak_plus_x",
+        "meterIso": 125,
         "name": "Kodak PLUS-X",
         "source": "Kodak F-4018",
         "minSeconds": 0.001,
@@ -1775,6 +1811,7 @@
       },
       {
         "id": "kodak_portra_160",
+        "meterIso": 160,
         "name": "Kodak Portra 160",
         "points": [
           [
@@ -1922,6 +1959,7 @@
       },
       {
         "id": "kodak_portra_400",
+        "meterIso": 400,
         "name": "Kodak Portra 400",
         "source": "Kodak E-4050",
         "minSeconds": 0.0001,
@@ -1969,6 +2007,7 @@
       },
       {
         "id": "kodak_portra_800",
+        "meterIso": 800,
         "name": "Kodak Portra 800",
         "source": "Kodak E-4040",
         "minSeconds": 0.0001,
@@ -2012,6 +2051,7 @@
       },
       {
         "id": "kodak_tmax_100",
+        "meterIso": 100,
         "name": "Kodak T-MAX 100",
         "source": "Kodak F-4016",
         "minSeconds": 0.001,
@@ -2038,6 +2078,7 @@
       },
       {
         "id": "kodak_tmax_400",
+        "meterIso": 400,
         "name": "Kodak T-MAX 400",
         "source": "Kodak F-4043",
         "minSeconds": 0.0001,
@@ -2060,6 +2101,7 @@
       },
       {
         "id": "kodak_t400_cn",
+        "meterIso": 400,
         "name": "Kodak T400 CN",
         "source": "Kodak E-31",
         "ref": "cn",
@@ -2348,6 +2390,7 @@
       },
       {
         "id": "kodak_tri_x_400",
+        "meterIso": 400,
         "name": "Kodak Tri-X 400",
         "source": "Kodak F-4017",
         "minSeconds": 0.001,
@@ -2374,6 +2417,7 @@
       },
       {
         "id": "kodak_vision3_250d",
+        "meterIso": 250,
         "name": "Kodak Vision3 250D (5207)",
         "source": "Kodak VISION3",
         "minSeconds": 0.001,
@@ -2384,6 +2428,7 @@
       },
       {
         "id": "kodak_vision3_500t",
+        "meterIso": 500,
         "name": "Kodak Vision3 500T (5219)",
         "source": "Kodak VISION3",
         "minSeconds": 0.001,
@@ -2394,6 +2439,7 @@
       },
       {
         "id": "kodak_vision3_50d",
+        "meterIso": 50,
         "name": "Kodak Vision3 50D (5203)",
         "source": "Kodak VISION3",
         "minSeconds": 0.001,
@@ -2404,6 +2450,7 @@
       },
       {
         "id": "rollei_ir_400",
+        "meterIso": 400,
         "name": "Rollei IR-400",
         "source": "Rollei Infrared",
         "ref": "ir400",
@@ -2451,6 +2498,7 @@
       },
       {
         "id": "rollei_rpx_25",
+        "meterIso": 25,
         "name": "Rollei RPX-25",
         "source": "Rollei RPX 25",
         "minSeconds": 0.001,
@@ -2480,6 +2528,7 @@
       },
       {
         "id": "shanghai_gp3_100",
+        "meterIso": 100,
         "name": "Shanghai GP3 100",
         "source": "Vaughan Bromfield",
         "ref": "gp3",
@@ -2522,6 +2571,7 @@
       },
       {
         "id": "fuji_superia_xtra_400",
+        "meterIso": 400,
         "name": "Fuji Superia X-TRA 400",
         "source": "FUJIFILM CH",
         "ref": "super3",
@@ -2547,6 +2597,7 @@
       },
       {
         "id": "fuji_astia_100f",
+        "meterIso": 100,
         "name": "Fuji Astia 100F",
         "source": "FUJIFILM RAP F",
         "ref": "rap",

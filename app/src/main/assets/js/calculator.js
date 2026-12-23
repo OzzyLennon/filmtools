@@ -1,6 +1,6 @@
 import { exposure } from './reciprocity.js';
 import { grade, depthOfField, flashExposure } from './optics.js';
-import { round } from './common.js';
+import { read, round } from './common.js';
 import { formatTime, exposureReadout } from './utils.js';
 
 function exposureDetails(result, film, lang) {
@@ -29,6 +29,30 @@ function exposureDetails(result, film, lang) {
     return paragraphs(notes) + `<details><summary>${lang.calculationDetails}</summary>${paragraphs(details)}</details>`;
 }
 
+export function exposureSettings(form, appData) {
+    const focal = Number(form.focalLengthInput.value);
+    const extension = Number(form.bellowsExtensionInput.value);
+    if (extension < 0 || focal < 0 || (extension > 0 && (!focal || extension < focal))) {
+        return {error:'errorBellows'};
+    }
+    const id = form.filmSelect.value;
+    let film = appData.films.find(f => f.id === id);
+    if (id.startsWith('custom_')) {
+        const saved = read('customFilms',[]).find(f => f.id === id);
+        if (!saved) return {error:'errorNoFilm'};
+        film = { id, p:saved.p, points:saved.points, estimate:true };
+    }
+    if (id === 'custom') {
+        const p = Number(form.customInput.value);
+        if (!Number.isFinite(p) || p <= 1) return {error:'errorInvalidFactor'};
+        film = { p, id, estimate:true };
+    }
+    if (!film) return {error:'errorNoFilm'};
+    const nd = form.ndFactor ? form.ndFactor() : Number(form.ndSelect.value);
+    if (!Number.isFinite(nd) || nd<1) return {error:'invalidND'};
+    return {film, nd, focal, extension};
+}
+
 export function handleReciprocityCalculate(dom, appData, showMessage, startTimer) {
     const form = dom.reciprocity;
     const fail = key => showMessage(form.messageArea, 'error', key, null, null, appData);
@@ -36,26 +60,8 @@ export function handleReciprocityCalculate(dom, appData, showMessage, startTimer
     const seconds = Number(form.secInput.value);
     const metered = minutes * 60 + seconds;
     if (!Number.isFinite(metered) || metered <= 0 || minutes < 0 || seconds < 0) return fail('errorInvalidTime');
-    const focal = Number(form.focalLengthInput.value);
-    const extension = Number(form.bellowsExtensionInput.value);
-    if (extension < 0 || focal < 0 || (extension > 0 && (!focal || extension < focal))) {
-        return fail('errorBellows');
-    }
-    const id = form.filmSelect.value;
-    let film = appData.films.find(f => f.id === id);
-    if (id.startsWith('custom_')) {
-        const saved = JSON.parse(localStorage.getItem('customFilms') || '[]').find(f => f.id === id);
-        if (!saved) return fail('errorNoFilm');
-        film = { id, p:saved.p, points:saved.points, estimate:true };
-    }
-    if (id === 'custom') {
-        const p = Number(form.customInput.value);
-        if (!Number.isFinite(p) || p <= 1) return fail('errorInvalidFactor');
-        film = { p, id, estimate:true };
-    }
-    if (!film) return fail('errorNoFilm');
-    const nd = form.ndFactor ? form.ndFactor() : Number(form.ndSelect.value);
-    if (!nd) return fail('invalidND');
+    const {film,nd,focal,extension,error} = exposureSettings(form,appData);
+    if (error) return fail(error);
     const result = exposure(film, metered, nd, focal, extension);
     if (!result) return fail('errorOutOfRange');
     const lang = appData.translations[appData.currentLanguage];

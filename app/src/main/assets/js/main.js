@@ -11,6 +11,7 @@ import { rollBook } from './rolls.js';
 import { darkroom, settings } from './darkroom.js';
 import { setupFiles } from './files.js';
 import { setupMeter } from './meter.js';
+import { apertureStops } from './optics.js';
 
 async function boot() {
     const [db, equipment, translations] = await Promise.all(['app_data','equipment','translations'].map(async name=>{
@@ -20,6 +21,8 @@ async function boot() {
     }));
     const currentLanguage = localStorage.getItem('language')==='en'?'en':'zh';
     const appData = { ...db.appData, ...equipment, translations, currentLanguage };
+    const speeds=appData.reciprocity.shutterSpeeds.filter(s=>s.value>0).map(s=>s.value);
+    appData.shutterStops=[1/8000,1/4000,1/2000,...speeds,2,4,8,15,30,60];
     const lang=translations[currentLanguage];
     document.documentElement.lang=currentLanguage;
     localStorage.setItem('language',currentLanguage);
@@ -143,7 +146,7 @@ async function boot() {
         const next=pages[pages.indexOf(page)-Math.sign(dx)];
         if (next) navigate(next);
     },{passive:true});
-    const lib=library(appData,flush);
+    const lib=library(appData);
     lib.refresh();
     appData.info=lib.info;
     settings();
@@ -166,7 +169,7 @@ async function boot() {
     loadState(dom,appData,lib.update,updateFlashUI);
     refreshTools();
     meter.ndFactor=setupFilters();
-    setupMeter(appData,lang,transfer);
+    setupMeter(appData,lang,transfer,meter);
     populateShutterSpeedSelect();
     // Keep the native numeric input intact for calculations and editing.
     function compactTime() {
@@ -180,11 +183,7 @@ async function boot() {
     }
     compactTime();
     function apertures() {
-        const first=[0.95,1,1.2,1.4,1.8,2,2.8,4,5.6,8,11,16,22,32,45,64];
-        const common=[1,1.4,2,2.8,4,5.6,8,11,16,22,32,45,64];
-        const steps=Number($('increment').value);
-        const values=steps===1?first:Array.from({length:12*steps+1},(_,i)=>
-            i%steps===0 ? common[i/steps] : Number((2**(i/(2*steps))).toFixed(2)));
+        const values=apertureStops(Number($('increment').value));
         for (const id of apertureIds) createDial(id+'-dial',id,values,'f/');
     }
     apertures();

@@ -250,12 +250,14 @@ def upgrade(page):
 def camera_meter(page):
     page.set_default_timeout(5000)
     assert page.is_hidden('#open-meter')
-    page.evaluate('localStorage.clear();sessionStorage.clear();sessionStorage.testCamera="yes"')
+    # Prevent the outgoing page from saving the previous test's film on pagehide.
+    page.evaluate('window.restoringBackup=true;localStorage.clear();sessionStorage.clear();sessionStorage.testCamera="yes"')
     page.reload()
     page.wait_for_selector('#open-meter')
     assert page.evaluate('window.meterId') is None
     page.select_option('#nd-filter-select','4')
     page.click('#open-meter')
+    assert page.input_value('#meter-iso')=='400'
     assert page.is_disabled('#meter-use')
     assert page.evaluate('preview.w > 0.9 && preview.h > 0.2')
     page.evaluate("window.onMeterEvent(meterId,'denied',0)")
@@ -266,7 +268,24 @@ def camera_meter(page):
     page.evaluate("window.onMeterEvent(meterId,'regions',0)")
     page.click('#meter-spot')
     assert page.evaluate('preview.spot')
+    finder_height=page.locator('#meter-finder').bounding_box()['height']
     page.evaluate("window.onMeterEvent(meterId,'reading',12)")
+    assert page.locator('#meter-finder').bounding_box()['height']==finder_height
+    assert '1/256' in page.inner_text('#meter-result')
+    assert 'ND +2 EV' in page.inner_text('#meter-factors')
+    assert '1/64' in page.inner_text('#meter-corrected')
+    assert '1/60 秒 · +0.09 EV' in page.inner_text('#meter-reference')
+    page.evaluate("window.onMeterEvent(meterId,'seeking',0)")
+    assert page.locator('#meter-finder').bounding_box()['height']==finder_height
+    page.evaluate("window.onMeterEvent(meterId,'reading',12)")
+    assert page.locator('#meter-finder').bounding_box()['height']==finder_height
+    page.click('#meter-plus')
+    assert page.input_value('#meter-f')=='11'
+    page.click('#meter-minus')
+    page.fill('#meter-iso','100')
+    page.click('#meter-default')
+    assert page.input_value('#meter-iso')=='400'
+    page.fill('#meter-iso','100')
     assert '1/64' in page.inner_text('#meter-result')
     page.click('#meter-lock')
     page.evaluate("window.onMeterEvent(meterId,'reading',8)")
@@ -277,8 +296,15 @@ def camera_meter(page):
     page.locator('#meter-offset').evaluate("""el=>{el.value='1';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change'))}""")
     assert '1/64' in page.inner_text('#meter-result')
     page.select_option('#meter-solve','aperture')
+    assert page.input_value('#meter-t')=='1/60'
+    page.click('#meter-minus')
+    assert page.input_value('#meter-t')=='1/125'
+    page.click('#meter-plus')
+    assert page.input_value('#meter-t')=='1/60'
     page.fill('#meter-t','1/0')
     assert page.is_disabled('#meter-use')
+    assert not page.inner_text('#meter-corrected')
+    assert page.is_hidden('#meter-reference')
     page.fill('#meter-t','1/64')
     assert page.inner_text('#meter-result')=='f/8'
     page.click('#meter-use')
@@ -286,10 +312,34 @@ def camera_meter(page):
     assert float(page.input_value('#metered-time-sec'))==1/64
     assert page.input_value('#nd-filter-select')=='4'
     assert page.inner_text('#meter-target')=='ISO 200 · f/8'
-    page.click('#calculate-btn')
+    assert '1/16' in page.inner_text('#animated-result')
+    assert '1/15 秒 · +0.09 EV' in page.inner_text('.shutter-reference')
+    page.click('#message-area .secondary')
+    page.fill('#edit-name','Test 01')
+    page.click('#editor [type=submit]')
+    assert page.input_value('#edit-metered')=='1/64'
+    assert page.input_value('#edit-seconds')=='1/16'
+    assert page.input_value('#edit-ev')=='2'
+    assert page.evaluate("document.querySelector('#editor [type=submit]').getBoundingClientRect().bottom < innerHeight")
+    page.click('#use-shutter')
+    assert page.input_value('#edit-seconds')=='1/15'
+    assert page.input_value('#edit-ev')=='2.093'
+    page.click('#use-shutter')
+    assert page.input_value('#edit-seconds')=='1/16'
+    assert page.input_value('#edit-ev')=='2'
+    page.fill('#edit-seconds','1/60')
+    assert page.is_hidden('#use-shutter')
+    assert page.input_value('#edit-ev')=='0.093'
+    page.fill('#edit-seconds','1/16')
+    page.click('#use-shutter')
+    page.click('#editor [type=submit]')
+    saved=page.evaluate('JSON.parse(localStorage.rolls)[0].frames[0]')
+    assert (saved['metered'],saved['seconds'],saved['ev'])==('1/64','1/15','2.093')
+    assert float(page.input_value('#metered-time-sec'))==1/64
     assert '1/16' in page.inner_text('#animated-result')
     page.reload()
     page.click('#open-meter')
+    assert page.input_value('#meter-iso')=='200'
     assert page.input_value('#meter-offset')=='1'
     page.evaluate("window.onMeterEvent(meterId,'auto',0);window.onMeterEvent(meterId,'dim',10)")
     assert page.is_hidden('#meter-regions') and '光线不足' in page.inner_text('#meter-state')
@@ -299,6 +349,69 @@ def camera_meter(page):
     page.evaluate('window.goBackInApp()')
     page.wait_for_function('window.stopped===meterId')
     assert float(page.input_value('#metered-time-sec'))==1/64
+    page.click('#choose-film')
+    page.fill('#library input[type=search]', 'fp4')
+    page.click('#library .option')
+    assert '上次读数 ISO 200' in page.inner_text('#meter-target')
+    assert float(page.input_value('#metered-time-sec'))==1/64
+    page.reload()
+    page.click('#open-meter')
+    assert page.input_value('#meter-iso')=='125'
+    page.click('#meter-close')
+    page.select_option('#film-select','efke_25_50_100',force=True)
+    page.click('#open-meter')
+    page.evaluate("window.onMeterEvent(meterId,'reading',12)")
+    assert not page.input_value('#meter-iso') and page.is_disabled('#meter-use')
+    page.fill('#meter-iso','50')
+    assert page.is_enabled('#meter-use')
+    page.click('#meter-close')
+    page.select_option('#film-select','ilford_hp5_plus',force=True)
+    page.click('#bellows-panel summary')
+    page.fill('#focal-length','100')
+    page.fill('#bellows-extension','200')
+    page.click('#open-meter')
+    page.click('#meter-adjust summary')
+    page.click('#meter-reset')
+    page.fill('#meter-iso','100')
+    page.evaluate("window.onMeterEvent(meterId,'reading',7)")
+    assert '皮腔 +2 EV' in page.inner_text('#meter-factors')
+    assert '倒易律' in page.inner_text('#meter-factors')
+    preview=page.inner_text('#meter-corrected')
+    page.click('#meter-use')
+    assert float(page.input_value('#metered-time-sec'))==0.5
+    assert page.inner_text('#animated-result') in preview and '15 秒' in preview
+    page.fill('#bellows-extension','50')
+    page.click('#open-meter')
+    page.evaluate("window.onMeterEvent(meterId,'reading',8)")
+    assert '皮腔参数无效' in page.inner_text('#meter-factors')
+    assert '仅带入' in page.inner_text('#meter-use')
+    page.click('#meter-use')
+    assert float(page.input_value('#metered-time-sec'))==0.25 and page.is_hidden('#animated-result')
+    page.click('#clear-optics')
+    page.click('#add-filter')
+    page.select_option('#nd-filter-select','4')
+    page.select_option('#film-select','custom',force=True)
+    page.fill('#custom-factor','1.5')
+    page.click('#open-meter')
+    page.fill('#meter-iso','100')
+    page.evaluate("window.onMeterEvent(meterId,'reading',7)")
+    assert 'ND +3 EV' in page.inner_text('#meter-factors')
+    assert '8 秒' in page.inner_text('#meter-corrected')
+    page.click('#meter-use')
+    assert float(page.input_value('#metered-time-sec'))==0.5
+    assert page.inner_text('#animated-result')=='8 秒'
+    page.select_option('#film-select','fujifilm_acros_100_ii',force=True)
+    page.click('#open-meter')
+    page.evaluate("window.onMeterEvent(meterId,'dim',-2)")
+    assert 'ND +3 EV' in page.inner_text('#meter-factors')
+    assert '超出可用数据范围' in page.inner_text('#meter-corrected')
+    assert '仅带入' in page.inner_text('#meter-use')
+    page.evaluate("window.onMeterEvent(meterId,'reading',Math.log2(64/0.1512))")
+    assert page.inner_text('#meter-result')=='≈0.15 秒'
+    page.click('#meter-use')
+    assert abs(float(page.input_value('#metered-time-sec'))-0.1512)<1e-12
+    assert page.inner_text('#animated-result')=='1.2 秒'
+    assert page.is_hidden('.shutter-reference')
     page.fill('#metered-time-sec','2')
     assert page.inner_text('#meter-target')==''
 

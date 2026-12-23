@@ -253,7 +253,11 @@ internal class CameraMeter(
             }
         }
 
-        override fun onSurfaceTextureSizeChanged(buffer: SurfaceTexture, width: Int, height: Int) = configure()
+        override fun onSurfaceTextureSizeChanged(buffer: SurfaceTexture, width: Int, height: Int) {
+            if (feed !== this || session == null || width == 0 || height == 0) return
+            // Only a metering rectangle depends on the crop. Keep camera AE and its samples alive.
+            if (regions) configure() else transform()
+        }
         override fun onSurfaceTextureUpdated(buffer: SurfaceTexture) = Unit
         override fun onSurfaceTextureDestroyed(buffer: SurfaceTexture): Boolean {
             fail("unavailable")

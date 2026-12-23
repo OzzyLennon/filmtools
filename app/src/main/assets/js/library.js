@@ -53,7 +53,7 @@ function heading(root, title) {
     return content;
 }
 
-export function library(app, changed) {
+export function library(app) {
     const select = $('film-select');
     const custom = () => read('customFilms', []);
     const films = () => [...app.films, ...custom()];
@@ -78,8 +78,7 @@ export function library(app, changed) {
         refresh(id);
         if (id !== 'custom') write('recent',[id,...read('recent',[]).filter(k=>k!==id)].slice(0,8));
         update();
-        $('message-area').replaceChildren();
-        changed();
+        select.dispatchEvent(new Event('input',{bubbles:true}));
         $('library').close();
     }
     $('favorite').onclick = () => {

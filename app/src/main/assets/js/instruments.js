@@ -78,11 +78,11 @@ export function instruments(dom,app,navigate) {
         $('custom-coc-wrap').hidden=dom.dof.format.value!=='custom';
     }
     $('panel-eq').oninput=refresh;
-    function transfer(t,iso,aperture) {
+    function transfer(t,iso,aperture,filmId) {
         dom.reciprocity.minInput.value=String(Math.floor(t/60));
         dom.reciprocity.secInput.value=String(t%60);
         dom.reciprocity.secInput.dispatchEvent(new Event('input',{bubbles:true}));
-        app.transfer={iso,aperture};
+        app.transfer={iso,aperture,filmId};
         dom.reciprocity.secInput.dispatchEvent(new Event('change',{bubbles:true}));
         navigate('reciprocity');
     }

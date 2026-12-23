@@ -30,6 +30,7 @@ export function saveState(dom,appData) {
     if (appData?.transfer) {
         stateToSave.transferIso = appData.transfer.iso;
         stateToSave.transferAperture = appData.transfer.aperture;
+        if (appData.transfer.filmId) stateToSave.transferFilmId = appData.transfer.filmId;
     }
     write('filmToolkitState', stateToSave);
     write('studioFields',Object.fromEntries(Array.from(document.querySelectorAll('[data-store]'), e=>[e.id,e.value])));
@@ -39,7 +40,7 @@ export function saveState(dom,appData) {
 export function loadState(dom, appData, handleFilmSelectChange, updateFlashUI) {
     const savedState = read('filmToolkitState',{});
     if (Number(savedState.transferIso)>0 && Number(savedState.transferAperture)>0) {
-        appData.transfer={iso:savedState.transferIso,aperture:savedState.transferAperture};
+        appData.transfer={iso:savedState.transferIso,aperture:savedState.transferAperture,filmId:savedState.transferFilmId};
     }
     const fields = read('studioFields',{});
     for (const el of document.querySelectorAll('[data-store]')) if (typeof fields[el.id] === 'string') el.value = fields[el.id];

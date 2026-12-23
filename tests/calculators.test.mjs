@@ -135,6 +135,8 @@ test('main readout rounds independently of timer and detail precision', () => {
     assert.equal(exposureReadout(59.8,lang),'1 分 0 秒');
     assert.equal(exposureReadout(1.41,lang),'1.4 秒');
     assert.equal(exposureReadout(1/125,lang),'1/125 秒');
+    assert.equal(exposureReadout(0.1512,lang),'≈0.15 秒');
+    assert.equal(exposureReadout(0.08109,lang),'≈1/12 秒');
 });
 
 test('results remain available even with zero film compensation', () => {
