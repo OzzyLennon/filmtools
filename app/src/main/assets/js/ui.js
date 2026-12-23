@@ -1,8 +1,53 @@
-import { action, tr } from './common.js';
+import { action, node, tr } from './common.js';
 import { grades } from './library.js';
-import { formatTime, triggerHaptic, playTick } from './utils.js';
+import { bracket } from './reciprocity.js';
+import { grade } from './optics.js';
+import { exposureReadout, triggerHaptic, playTick } from './utils.js';
 
 const MAX_TIMER_SECONDS = 100 * 3600;
+
+function bracketPanel(base, lang, startTimer, record) {
+    const panel = node('details');
+    panel.id = 'bracket';
+    const choices = node('div', null, 'seg');
+    const rows = node('div');
+    const steps = [['1/3', 1/3], ['1/2', 0.5], ['1', 1]];
+    function draw(label, step) {
+        [...choices.children].forEach((button, i) => {
+            const active = steps[i][1] === step;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+        rows.replaceChildren();
+        for (const {ev, result} of bracket(base.film, base, step)) {
+            const line = node('div', null, 'line');
+            const offset = ev === 0 ? '0' : (ev < 0 ? '−' : '+') + label;
+            line.append(node('span', offset + ' EV'));
+            if (result) {
+                const time = exposureReadout(result.seconds, lang);
+                const info = [grade(base.film, result), result.filter].filter(Boolean).join(' · ');
+                line.append(node('small', info), node('strong', time));
+                if (result.seconds >= 1 && result.seconds <= MAX_TIMER_SECONDS) {
+                    const run = action(tr('计时','Start'), () => startTimer(result.seconds), 'link');
+                    run.setAttribute('aria-label', lang.btnStartTimer + ' ' + offset + ' EV · ' + time);
+                    line.append(run);
+                }
+                const log = action(tr('记录','Log'), () => record(result, ev ? offset : ''), 'link');
+                log.setAttribute('aria-label', tr('记录到胶卷','Log frame') + ' ' + offset + ' EV · ' + time);
+                line.append(log);
+            } else {
+                line.append(node('small', lang.errorOutOfRange.title));
+            }
+            rows.append(line);
+        }
+    }
+    for (const [label, step] of steps) {
+        choices.append(action('±' + label + ' EV', () => draw(label, step), ''));
+    }
+    panel.append(node('summary', tr('包围曝光','Bracket exposures')), choices, rows);
+    panel.ontoggle = () => { if (panel.open && !rows.childElementCount) draw(...steps[0]); };
+    return panel;
+}
 
 export function showMessage(area, type, titleKey, content, finalTime, appData, startTimer) {
     const lang = appData.translations[appData.currentLanguage];
@@ -13,7 +58,7 @@ export function showMessage(area, type, titleKey, content, finalTime, appData, s
         card.innerHTML = `<p class="font-bold">${message.title || message}</p><p>${message.content || ''}</p>`;
     } else if (area.id === 'message-area') {
         card.innerHTML = `<p class="text-lg result-label">${lang[titleKey]}</p>
-            <p id="animated-result" class="readout">${formatTime(finalTime, lang)}</p>
+            <p id="animated-result" class="readout">${exposureReadout(finalTime, lang)}</p>
             ${content}`;
         const code=appData.lastExposure.grade;
         card.prepend(action(code+' · '+grades()[code]+' ⓘ',appData.info,'link'));
@@ -30,7 +75,8 @@ export function showMessage(area, type, titleKey, content, finalTime, appData, s
             hint.textContent = finalTime < 1 ? lang.shortTimer : lang.longTimer;
             card.appendChild(hint);
         }
-        card.append(action(tr('记录到胶卷','Log frame'),appData.record,'secondary full mt-4'));
+        card.append(action(tr('记录到胶卷','Log frame'),()=>appData.record(),'secondary full mt-4'));
+        card.append(bracketPanel(appData.lastExposure, lang, startTimer, appData.record));
     } else {
         card.innerHTML = content;
     }

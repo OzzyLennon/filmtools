@@ -91,6 +91,13 @@ export function playTick() {
     }
 }
 
+// For the main readout only. Timers and frame records use the original seconds.
+export function exposureReadout(seconds, lang) {
+    const display = seconds >= 10 ? Math.round(seconds)
+        : seconds >= 1 ? Math.round(seconds * 10) / 10 : seconds;
+    return formatTime(display, lang);
+}
+
 export function formatTime(s, translations, units = true) {
     const langData = translations;
     if (isNaN(s) || s === null || s < 0 || !isFinite(s)) {

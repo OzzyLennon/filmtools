@@ -1,14 +1,20 @@
 import { $, tr, node, field, row, action, notify, read, write, round, populate } from './common.js';
 import { equivalent, filterFactor, shutterSeconds, focusRange, largeFormat } from './optics.js';
-import { formatTime } from './utils.js';
+import { exposureReadout } from './utils.js';
 
 export function setupFilters() {
     const stack=read('stack',[]);
+    const clear=$('clear-optics');
+    function updateClear() {
+        clear.hidden = !stack.length && $('nd-filter-select').value === '1' &&
+            !$('focal-length').value && !$('bellows-extension').value;
+    }
     const total=()=>stack.reduce((factor,entry)=>{
         const value = entry.value === '' ? NaN : Number(entry.value);
         return factor * filterFactor(entry.unit,value);
     },Number($('nd-filter-select').value));
     function update() {
+        updateClear();
         const value=total();
         $('nd-total').textContent=value>=1 && Number.isFinite(value)?'+'+round(Math.log2(value),3)+' EV':'—';
         $('message-area').replaceChildren();
@@ -36,6 +42,16 @@ export function setupFilters() {
         update();
     }
     $('nd-filter-select').addEventListener('change',update);
+    for (const id of ['focal-length','bellows-extension']) $(id).addEventListener('input',updateClear);
+    clear.onclick=()=>{
+        $('nd-filter-select').value='1';
+        stack.length=0;
+        $('focal-length').value='';
+        $('bellows-extension').value='';
+        $('bellows-panel').open=false;
+        draw();
+        $('bellows-extension').dispatchEvent(new Event('input',{bubbles:true}));
+    };
     $('add-filter').onclick=()=>{stack.push({unit:'stops',value:'1'});draw();};
     draw();
     return total;
@@ -54,11 +70,11 @@ export function instruments(dom,app,navigate) {
         <h2>${tr('目标胶片','Target film')}</h2>
         <div class="pair">${input('ISO','to-iso',100)}${input(tr('光圈 f/','Aperture f/'),'to-f',8)}</div>
         <output class="readout" id="eq-result"></output>
-        <button id="transfer" class="btn-primary btn-full">${tr('带入测光页 →','Use in meter →')}</button></section>`;
+        <button id="transfer" class="btn-primary btn-full">${tr('带入曝光补偿页 →','Use in Exposure →')}</button></section>`;
     const calc=()=>equivalent(shutterSeconds($('from-time').value),n('from-iso'),n('from-f'),n('to-iso'),n('to-f'));
     function refresh() {
         const t=calc();
-        $('eq-result').textContent=t ? formatTime(t,app.translations[app.currentLanguage]):'—';
+        $('eq-result').textContent=t ? exposureReadout(t,app.translations[app.currentLanguage]):'—';
         $('custom-coc-wrap').hidden=dom.dof.format.value!=='custom';
     }
     $('panel-eq').oninput=refresh;

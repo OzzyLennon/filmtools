@@ -1,4 +1,10 @@
+// Map only decimal digits and the colon. Removing arbitrary punctuation could turn 4.30 into 430 s.
+export function normalizeTimeInput(text) {
+    return text.replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+}
+
 export function clockSeconds(s) {
+    s=normalizeTimeInput(s);
     if (!/^\d+(?::[0-5]\d)?$/.test(s)) return NaN;
     const parts=s.split(':').map(Number);
     return parts.length === 1 ? parts[0] : parts[0]*60+parts[1];

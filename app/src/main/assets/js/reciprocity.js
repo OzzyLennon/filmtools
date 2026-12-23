@@ -1,4 +1,20 @@
 // All times are in seconds. Tm is the indicated time AFTER optical corrections.
+// Only snap round-off near a known boundary. Never round a reading to display precision here.
+function atBoundary(tm, film) {
+    const near = t => Number.isFinite(t) && Math.abs(tm - t) <= 8 * Number.EPSILON * tm;
+    const table = film.points ?? film.stops;
+    const node = table?.findIndex(([time]) => near(time));
+    if (node >= 0) {
+        // An explicit user-entered node takes priority over an almost identical neighbor.
+        for (let i = node + 1; i < table.length && near(table[i][0]); i++) {
+            if (tm === table[i][0]) return tm;
+        }
+        return table[node][0];
+    }
+    return [film.minSeconds, film.step?.from, film.step?.through, film.estimateAfter,
+        film.apertureAt, 1].find(near) ?? tm;
+}
+
 // Tables contain either corrected times or aperture stops, never both.
 function fromTable(tm, film) {
     const table = film.points ?? film.stops;
@@ -25,7 +41,9 @@ function fromTable(tm, film) {
 }
 
 export function compensate(tm, film) {
-    if (!film || !Number.isFinite(tm) || tm <= 0 || tm < (film.minSeconds ?? 0)) return null;
+    if (!film || !Number.isFinite(tm) || tm <= 0) return null;
+    tm = atBoundary(tm, film);
+    if (tm < (film.minSeconds ?? 0)) return null;
     let result;
     if (film.step) {
         const { from, through, stops } = film.step;
@@ -43,7 +61,7 @@ export function compensate(tm, film) {
     const range = film.ranges?.[tm];
     if (film.apertureAt && tm === film.apertureAt) result.aperture = true;
     return {
-        ...result, range,
+        ...result, range, indicated: tm,
         estimated: !!range || film.estimate === true || tm > film.estimateAfter || !!result.interpolated || !!result.aperture,
         stops: Math.log2(result.seconds / tm)
     };
@@ -54,8 +72,14 @@ export function exposure(film, metered, nd = 1, focal = 0, extension = 0) {
         metered <= 0 || nd < 1 || focal < 0 || extension < 0 ||
         (extension > 0 && (focal === 0 || extension < focal))) return null;
     const bellows = extension > 0 ? (extension / focal) ** 2 : 1;
-    const indicated = metered * nd * bellows;
-    const result = compensate(indicated, film);
+    const result = compensate(metered * nd * bellows, film);
     if (!result) return null;
-    return { ...result, metered, nd, bellows, indicated };
+    return { ...result, metered, nd, bellows };
+}
+
+// Bracket the metered light before applying the film's nonlinear response.
+export function bracket(film, base, step) {
+    return [-step, 0, step].map(ev => ({
+        ev, result: ev === 0 ? base : compensate(base.indicated * 2 ** ev, film)
+    }));
 }

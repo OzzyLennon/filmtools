@@ -41,11 +41,17 @@ export function rollBook(app, filmName) {
     }
     function rollEditor(roll, pending) {
         editor(roll?tr('编辑胶卷','Edit roll'):tr('新建胶卷','New roll'),
-            [['name',tr('胶卷编号 / 名称','Roll no. / name')],['film',tr('胶片','Film')],['camera',tr('相机','Camera')],['lens',tr('镜头','Lens')]],
+            [['name',tr('胶卷编号 / 名称','Roll no. / name')],['film',tr('胶片','Film')],['camera',tr('相机','Camera')],['lens',tr('镜头','Lens')],
+             ['capacity',tr('总张数（选填）','Frame capacity (optional)'),'number']],
             roll || {film:filmName()},data=>{
                 if (!data.name || !data.film || all().some(r=>r.name===data.name && r.id!==roll?.id))
                     return tr('请输入唯一卷号和胶片名称','Enter a unique name and film');
                 const item={id:uid(),frames:[],...roll,...data};
+                if (data.capacity) {
+                    item.capacity=Number(data.capacity);
+                    if (!Number.isSafeInteger(item.capacity) || item.capacity<1)
+                        return tr('总张数请填正整数','Enter a positive whole frame count');
+                } else delete item.capacity;
                 if (!commit(item)) return tr('保存失败','Save failed');
                 $('editor').close();
                 if (pending) frameEditor(item,null,pending);
@@ -74,7 +80,7 @@ export function rollBook(app, filmName) {
         panel.replaceChildren(top);
         const roll=current();
         if (!roll) {
-            panel.append(node('p',tr('新建胶卷，或从曝光结果保存第一张。','Create a roll or save the first frame from the meter.'),'card pad'));
+            panel.append(node('p',tr('新建胶卷，或从曝光结果保存第一张。','Create a roll or save your first frame from Exposure.'),'card pad'));
             return;
         }
         const select=node('select');
@@ -87,9 +93,20 @@ export function rollBook(app, filmName) {
             if (!confirm(tr('删除整卷记录？此操作不可撤销。','Delete this roll and all its frames?'))) return;
             write('rolls',all().filter(r=>r.id!==roll.id));draw();
         }));
-        card.append(select,node('small',[roll.camera,roll.lens].filter(Boolean).join(' · ')),edits,
-            action(tr('＋ 记录第 ','＋ Frame ')+(roll.frames.length+1)+tr(' 张',''),()=>frameEditor(roll),'btn-primary'),
-            action(tr('导出全部胶卷 CSV','Export all rolls · CSV'),()=>saveFile('FilmTools-rolls.csv',csv(all()))));
+        const count=roll.frames.length;
+        const meta=[roll.camera,roll.lens].filter(Boolean);
+        if (roll.capacity) {
+            const left=Math.max(0,roll.capacity-count);
+            meta.push(tr(`剩余 ${left} / ${roll.capacity} 张`,`${left} of ${roll.capacity} left`));
+        }
+        card.append(select);
+        if (meta.length) card.append(node('small',meta.join(' · ')));
+        card.append(edits,action(tr('＋ 记录第 ','＋ Frame ')+(count+1)+tr(' 张',''),()=>frameEditor(roll),'btn-primary'));
+        if (count) card.append(action(tr('沿用上一张参数','Use previous settings'),()=>{
+            const {film,lens,iso,aperture,metered,seconds,ev,filters}=roll.frames[count-1];
+            frameEditor(roll,null,{film,lens,iso,aperture,metered,seconds,ev,filters});
+        }));
+        card.append(action(tr('导出全部胶卷 CSV','Export all rolls · CSV'),()=>saveFile('FilmTools-rolls.csv',csv(all()))));
         panel.append(card);
         roll.frames.forEach((frame,i)=>{
             const item=node('details',null,'card pad');
@@ -104,10 +121,11 @@ export function rollBook(app, filmName) {
         });
     }
     draw();
-    return function record() {
+    return function record(exposure=app.lastExposure,offset='') {
         const result=app.lastExposure;
-        const shot={...app.transfer,film:filmName(),metered:String(result.metered),seconds:String(Number(result.seconds.toPrecision(8))),
-            ev:String(round(Math.log2(result.seconds/result.metered),3)),
+        const shot={...app.transfer,film:filmName(),metered:String(result.metered),seconds:String(Number(exposure.seconds.toPrecision(8))),
+            ev:String(round(Math.log2(exposure.seconds/result.metered),3)),
+            notes:offset ? tr('包围曝光 ','Bracket ')+offset+' EV' : '',
             filters:'ND ×'+round(result.nd,3)+' · '+tr('皮腔','Bellows')+' ×'+round(result.bellows,3)};
         const roll=current();
         if (!roll) rollEditor(null,shot);

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
+import { bracket, compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
 import { handleDofCalculate, handleFlashCalculate, handleReciprocityCalculate } from '../app/src/main/assets/js/calculator.js';
-import { formatTime } from '../app/src/main/assets/js/utils.js';
+import { exposureReadout, formatTime } from '../app/src/main/assets/js/utils.js';
 
 const data = JSON.parse(readFileSync(new URL('../app/src/main/assets/app_data.json', import.meta.url))).appData;
 Object.assign(data, JSON.parse(readFileSync(new URL('../app/src/main/assets/equipment.json', import.meta.url))));
@@ -95,6 +95,46 @@ test('optical factors apply exactly once, before reciprocity', () => {
     for (const t of [-1, 0, NaN, Infinity]) assert.equal(compensate(t, f), null);
     assert.equal(compensate(5, {rules: []}), null);
     assert.equal(compensate(5, {p: 9999}), null);
+});
+
+test('bellows round-off does not change inclusive thresholds, grades or table limits', () => {
+    const acros = exposure(film('fujifilm_acros_100_ii'),91.875,1,210,240);
+    assert.equal(acros.indicated,120);
+    close(acros.seconds,120*Math.SQRT2);
+    const tri = exposure(film('kodak_tri_x_400'),36,1,90,150);
+    assert.equal(tri.seconds,1200);
+    assert.equal(exposure(film('kodak_tri_x_400'),36.0000001,1,90,150),null);
+    const portra = exposure(film('kodak_portra_400'),0.81,1,90,100);
+    assert.equal(portra.indicated,1);
+    assert.equal(portra.estimated,false);
+    for (const f of data.films) {
+        const nodes = (f.points || f.stops || []).map(([t]) => t);
+        for (const t of [...nodes,f.minSeconds,f.step?.from,f.step?.through,f.estimateAfter].filter(Boolean)) {
+            for (const factor of [1-Number.EPSILON,1+Number.EPSILON]) {
+                assert.deepEqual(compensate(t*factor,f),compensate(t,f),f.id+' at '+t);
+            }
+        }
+    }
+});
+
+test('brackets reapply reciprocity after optical compensation and respect the table limit', () => {
+    const f=film('kodak_tri_x_400');
+    const base=exposure(f,1,2,100,200);
+    const [under,normal,over]=bracket(f,base,1);
+    assert.equal(under.result.seconds,seconds(f.id,4));
+    assert.equal(normal.result,base);
+    assert.equal(over.result.seconds,seconds(f.id,16));
+    assert.notEqual(over.result.seconds,base.seconds*2);
+    assert.equal(bracket(f,exposure(f,100),1/3)[2].result,null);
+});
+
+test('main readout rounds independently of timer and detail precision', () => {
+    const lang=data.translations.zh;
+    assert.equal(exposureReadout(120*Math.SQRT2,lang),'2 分 50 秒');
+    assert.equal(formatTime(120*Math.SQRT2,lang),'2 分 49.706 秒');
+    assert.equal(exposureReadout(59.8,lang),'1 分 0 秒');
+    assert.equal(exposureReadout(1.41,lang),'1.4 秒');
+    assert.equal(exposureReadout(1/125,lang),'1/125 秒');
 });
 
 test('results remain available even with zero film compensation', () => {

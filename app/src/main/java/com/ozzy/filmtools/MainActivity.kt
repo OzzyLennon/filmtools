@@ -29,11 +29,19 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import org.json.JSONObject
+
+private const val MAX_JSON_BYTES = 16 * 1024 * 1024
+
+// Keep the export across rotations without putting a multi-MiB string in savedInstanceState.
+class DocumentState : ViewModel() {
+    var pendingExport: String? = null
+}
 
 class MainActivity : AppCompatActivity() {
 
@@ -42,10 +50,11 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript("window.onTimerChanged?.($remaining, $total)", null)
     }
 
-    private var pendingFile: String? = null
+    private val documents by lazy { ViewModelProvider(this)[DocumentState::class.java] }
+    @Volatile private var openedDocument: String? = null
     private val saveDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val text = pendingFile
-        pendingFile = null
+        val text = documents.pendingExport
+        documents.pendingExport = null
         val uri = result.data?.data ?: return@registerForActivityResult
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         Thread {
@@ -59,20 +68,24 @@ class MainActivity : AppCompatActivity() {
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) Thread {
-            val data = runCatching {
+            var oversized = false
+            openedDocument = runCatching {
                 val bytes = ByteArrayOutputStream()
                 requireNotNull(contentResolver.openInputStream(uri)).use { stream ->
                     val chunk = ByteArray(8192)
                     while (true) {
                         val size = stream.read(chunk)
                         if (size < 0) break
-                        if (bytes.size() + size > 6 * 1024 * 1024) throw IOException("File too large")
+                        if (bytes.size() + size > MAX_JSON_BYTES) {
+                            oversized = true
+                            throw IOException("File too large")
+                        }
                         bytes.write(chunk, 0, size)
                     }
                 }
                 bytes.toString("UTF-8")
             }.getOrNull()
-            postFileResult("window.onFileOpened?.(${JSONObject.quote(data ?: "")})")
+            postFileResult("window.onFileOpened?.(null, $oversized)")
         }.start()
     }
 
@@ -141,7 +154,7 @@ class MainActivity : AppCompatActivity() {
         fun saveDocument(name: String, data: String) {
             if (name !in setOf("curve.json", "FilmTools.json", "FilmTools-rolls.csv")) return
             runOnUiThread {
-                pendingFile = data
+                documents.pendingExport = data
                 this@MainActivity.saveDocument.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = if (name.endsWith(".csv")) "text/csv" else "application/json"
@@ -154,6 +167,10 @@ class MainActivity : AppCompatActivity() {
         fun openDocument() {
             runOnUiThread { this@MainActivity.openDocument.launch(arrayOf("application/json", "text/plain")) }
         }
+
+        // Transfer JSON as a string rather than encoding the whole file as executable JS.
+        @JavascriptInterface
+        fun takeDocument(): String = openedDocument.orEmpty().also { openedDocument = null }
 
         @JavascriptInterface
         fun viewSource(url: String) {

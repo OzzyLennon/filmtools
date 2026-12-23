@@ -29,11 +29,13 @@ def dial(page, name, label, value):
 
 def check(page):
     page.wait_for_selector('#startup',state='hidden')
+    assert page.inner_text('#tab-reciprocity')=='曝光补偿'
     assert page.input_value('#metered-time-sec') == '30'
     assert page.input_value('#flash-iso') == '100'
     dial(page, 'shutter-speed', '1/4 s', '0.25')
     assert page.input_value('#metered-time-sec') == '0.25'
     page.click('#tab-tools')
+    assert '带入曝光补偿页' in page.inner_text('#transfer')
     page.click('#tab-dof')
     dial(page, 'dof-aperture', 'f/11', '11')
     dial(page, 'dof-aperture', 'f/8', '8')
@@ -49,6 +51,7 @@ def check(page):
         page.locator('#' + key).evaluate(" (el,v) => {el.value=v;el.dispatchEvent(new Event('change'));}", val)
     page.click('#lang-switcher')
     page.wait_for_function("document.querySelector('#main-content').style.opacity==='1'")
+    assert page.inner_text('#tab-reciprocity')=='Exposure'
     for key, val in selections.items():
         assert page.input_value('#' + key) == val
     # Softbox and silver umbrella have the same light loss but distinct identities.
@@ -147,13 +150,23 @@ def upgrade(page):
     page.click('#message-area .secondary')
     page.fill('#edit-name','Roll <01>')
     page.fill('#edit-camera','Field')
+    page.fill('#edit-capacity','12')
     page.click('#editor [type=submit]')
     assert page.input_value('#edit-seconds') == '20'
     assert page.input_value('#edit-iso') == '100'
     assert page.inner_text('#editor h2').startswith('Roll <01>')
     page.fill('#edit-notes','北京, "test"')
+    page.fill('#edit-location','Location 1')
+    page.fill('#edit-time','2025-01-01T08:00')
     page.click('#editor [type=submit]')
     page.click('#tab-rolls')
+    assert '剩余 11 / 12 张' in page.inner_text('#panel-rolls')
+    page.get_by_text('沿用上一张参数',exact=True).click()
+    assert page.input_value('#edit-seconds')=='20'
+    assert page.input_value('#edit-iso')=='100'
+    assert page.input_value('#edit-notes')==page.input_value('#edit-location')==''
+    assert page.input_value('#edit-time')!='2025-01-01T08:00'
+    page.click('#editor button[type=button]')
     page.click('#panel-rolls summary')
     with page.expect_download() as exported:
         page.locator('#panel-rolls button').filter(has_text='CSV').click()
@@ -206,6 +219,7 @@ def upgrade(page):
         page.click('#export-backup')
     data=json.loads(exported.value.path().read_bytes())
     assert data['data']['rolls'][0]['name']=='Roll <01>'
+    assert data['data']['rolls'][0]['capacity']==12
     assert data['data']['recipes'][0]['name']=='Test'
     # An invalid backup and a cancelled restore must both leave the local roll alone.
     with page.expect_file_chooser() as chooser:
@@ -233,6 +247,124 @@ def upgrade(page):
     assert page.locator('.filter').count()==2
 
 
+def field_use(page):
+    page.evaluate('localStorage.clear();sessionStorage.clear()')
+    page.reload()
+    ready="typeof window.onTimerChanged==='function'"
+    page.wait_for_function(ready)
+    page.select_option('#film-select','fujifilm_acros_100_ii',force=True)
+    page.fill('#metered-time-sec','91.875')
+    page.click('#bellows-panel summary')
+    page.fill('#focal-length','210')
+    page.fill('#bellows-extension','240')
+    page.click('#calculate-btn')
+    assert page.inner_text('#animated-result')=='2 分 50 秒'
+    page.get_by_text('计算明细',exact=True).click()
+    assert '2 分 49.706 秒' in page.inner_text('#message-area')
+    page.click('#start-timer-btn')
+    assert page.evaluate('window.lastStart')==169706
+    page.evaluate('window.onTimerChanged(0,0)')
+    page.click('#bracket summary')
+    page.get_by_text('±1 EV',exact=True).click()
+    rows=page.locator('#bracket .line')
+    assert rows.nth(0).locator('strong').inner_text()=='1 分 0 秒'
+    rows.nth(2).get_by_text('记录',exact=True).click()
+    page.fill('#edit-name','Bracket')
+    page.click('#editor [type=submit]')
+    assert page.input_value('#edit-notes')=='包围曝光 +1 EV'
+    assert abs(float(page.input_value('#edit-seconds'))-339.411255)<0.00001
+    page.click('#editor button[type=button]')
+    rows.nth(2).get_by_text('计时',exact=True).click()
+    assert page.evaluate('window.lastStart')==339411
+    page.evaluate('window.onTimerChanged(0,0)')
+    page.select_option('#nd-filter-select','64')
+    page.click('#add-filter')
+    page.click('#clear-optics')
+    assert page.locator('#clear-optics').is_hidden()
+    assert page.locator('#message-area').inner_text()==''
+    page.reload()
+    page.wait_for_function(ready)
+    assert page.input_value('#nd-filter-select')=='1' and not page.locator('.filter').count()
+    assert page.input_value('#bellows-extension')==page.input_value('#focal-length')==''
+    assert page.input_value('#metered-time-sec')=='91.875'
+    assert page.input_value('#film-select')=='fujifilm_acros_100_ii'
+    page.click('#tab-lab')
+    page.fill('#recipe-name','Draft')
+    page.fill('#temperature','21.5')
+    page.check('#red-light')
+    page.click('#add-stage')
+    inputs=page.locator('#stage-list .phase').last.locator('input')
+    inputs.nth(0).fill('显影（A）')
+    duration,interval=inputs.nth(1),inputs.nth(2)
+    duration.fill('４：３０')
+    assert duration.input_value()=='4:30'
+    for invalid in ['4.30','4::30','4分30秒','4：300','-5','4；30','abc']:
+        duration.fill(invalid)
+        assert duration.input_value()=='4:30'
+    interval.fill('３０')
+    interval.fill('1e2')
+    interval.fill('1:30')
+    assert interval.input_value()=='30'
+    duration.fill('4:60')
+    page.click('#start-lab')
+    assert page.locator('#timer-card').is_hidden()
+    assert duration.evaluate('el=>el===document.activeElement')
+    duration.fill('4')
+    page.keyboard.insert_text('：')
+    assert duration.input_value()=='4:'
+    page.click('#lang-switcher')
+    page.wait_for_function("document.documentElement.lang==='en' && "+ready)
+    assert page.input_value('#recipe-name')=='Draft'
+    assert page.input_value('#temperature')=='21.5' and page.is_checked('#red-light')
+    assert inputs.nth(1).input_value()=='4:' and inputs.nth(2).input_value()=='30'
+    assert inputs.nth(0).input_value()=='显影（A）'
+    inputs.nth(1).evaluate("""el=>{
+        el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+        el.value='４：３０';
+        el.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+        el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+    }""")
+    assert inputs.nth(1).input_value()=='4:30'
+    page.click('#start-lab')
+    assert page.evaluate('window.lastStart')==270000
+    page.evaluate('window.onTimerChanged(0,0)')
+    page.click('#save-recipe')
+    assert page.locator('#draft-info').is_hidden()
+    recipe=page.input_value('#recipes')
+    page.fill('#temperature','23')
+    page.select_option('#recipes','')
+    page.fill('#recipe-name','Other draft')
+    page.select_option('#recipes',recipe)
+    assert page.input_value('#temperature')=='23'
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.click('#discard-draft')
+    assert page.input_value('#temperature')=='21.5'
+    page.select_option('#recipes','')
+    assert page.input_value('#recipe-name')=='Other draft'
+
+    # UTF-8 file size may exceed 6 MiB while WebView storage still has space.
+    page.click('#tab-prefs')
+    page.evaluate("""() => {
+        const rolls=Array.from({length:120},(_,i)=>({name:'R'+i,id:'r'+i,film:'HP5',camera:'A',lens:'B',
+          frames:Array.from({length:36},(_,j)=>({id:'f'+j,time:'2026-10-12T14:03',location:'地'.repeat(240),
+            aperture:'8',lens:'B',notes:'记'.repeat(240),film:'HP5',filters:'',iso:'400',metered:'10',seconds:'20',ev:'1'}))}));
+        localStorage.setItem('rolls',JSON.stringify(rolls));
+    }""")
+    with page.expect_download() as exported:
+        page.click('#export-backup')
+    path=exported.value.path()
+    assert path.stat().st_size>6*1024*1024
+    page.evaluate("localStorage.removeItem('rolls')")
+    page.once('dialog',lambda dialog:dialog.accept())
+    with page.expect_file_chooser() as chooser:
+        page.click('#restore-backup')
+    with page.expect_navigation():
+        chooser.value.set_files(str(path))
+    page.wait_for_function(ready)
+    assert page.evaluate("JSON.parse(localStorage.rolls)[119].frames[35].notes")=='记'*240
+    assert page.is_checked('#red-light') and page.locator('#draft-info').is_hidden()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     for width in (360, 390, 412, 430):
@@ -250,6 +382,8 @@ with sync_playwright() as playwright:
         check(page)
         if width==390:
             upgrade(page)
+        if width==412:
+            field_use(page)
         if width==360:
             page.route(origin+'app_data.json',lambda route:route.fulfill(status=500),times=1)
             page.reload()

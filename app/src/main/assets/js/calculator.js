@@ -1,27 +1,32 @@
 import { exposure } from './reciprocity.js';
 import { grade, depthOfField, flashExposure } from './optics.js';
 import { round } from './common.js';
-import { formatTime } from './utils.js';
+import { formatTime, exposureReadout } from './utils.js';
 
 function exposureDetails(result, film, lang) {
     const { metered, indicated, nd, bellows, stops, filter } = result;
     const time = t => formatTime(t, lang);
     const source = indicated > film.estimateAfter ? film.estimateSource : film.source;
-    const notes = [
+    const details = [
+        time(result.seconds) !== exposureReadout(result.seconds, lang) &&
+            `${lang.resultCorrectedTime} · ${time(result.seconds)}`,
         `${lang.labelMeteredTime} · ${time(metered)}`,
         nd > 1 && `ND${round(nd,3)} · +${round(Math.log2(nd))} EV`,
         bellows > 1 && `${lang.bellowsFactor} ×${round(bellows,3)} · +${round(Math.log2(bellows))} EV`,
-        result.range && `${result.range[0]}–${result.range[1]} s`,
         `${lang.afterOptics} · ${time(indicated)}`,
         `${lang.filmCorrection} · +${+stops.toFixed(3)} ${lang.stopUnit}`,
         source === 'FilmTools' || source === 'Reciprocity Timer.xlsx' ? lang.legacyNote : source || lang.customSource,
-        result.interpolated && lang.interpolated,
+        result.interpolated && lang.interpolated
+    ];
+    const notes = [
+        result.range && `${result.range[0]}–${result.range[1]} s`,
         result.aperture && lang.apertureNote,
         filter && `${lang.filterNote} · ${filter}`,
         film.development && indicated >= 1 && lang.developmentNote,
         result.estimated && lang.estimatedTime
     ];
-    return notes.filter(Boolean).map(note => `<p class="text-sm mt-2">${note}</p>`).join('');
+    const paragraphs = items => items.filter(Boolean).map(note => `<p class="text-sm mt-2">${note}</p>`).join('');
+    return paragraphs(notes) + `<details><summary>${lang.calculationDetails}</summary>${paragraphs(details)}</details>`;
 }
 
 export function handleReciprocityCalculate(dom, appData, showMessage, startTimer) {
@@ -54,7 +59,7 @@ export function handleReciprocityCalculate(dom, appData, showMessage, startTimer
     const result = exposure(film, metered, nd, focal, extension);
     if (!result) return fail('errorOutOfRange');
     const lang = appData.translations[appData.currentLanguage];
-    appData.lastExposure = { ...result, grade: grade(film,result) };
+    appData.lastExposure = { ...result, grade: grade(film,result), film };
     showMessage(form.messageArea, 'result', result.estimated ? 'estimatedTitle' : 'resultCorrectedTime', exposureDetails(result, film, lang),
         result.seconds, appData, time => startTimer(time, dom, appData));
 }

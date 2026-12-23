@@ -6,30 +6,43 @@
 
 FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运行，Android 前台服务负责计时和通知。
 
+### 设计原则
+
+1. **计算要准确。** 保留计算精度，计时和记录沿用显示取整前的结果。明确标注估算值和数据适用范围。
+2. **显示要直观。** 优先使用摄影师熟悉的单位和读数。长曝光以分、秒显示，需要核对时可展开「计算明细」。
+3. **操作要简单。** 常用操作直接可达，已有参数尽量复用，减少现场重复输入。
+4. **功能按需展开。** 让用户一眼看到当前任务所需的操作和结果。包围曝光、曲线对比等功能在需要时再展开。
+
+**设计底线：可以隐藏低频功能，但不能隐藏影响拍摄结果的参数。** 例如，皮腔设置可以折叠，但启用后应在折叠状态下显示补偿档数，让用户在拍摄前就能核对。
+
+### 功能概览
+
 | 入口 | 能做什么 |
 | --- | --- |
-| 测光 | 搜索、按品牌筛选、收藏和查看最近使用的胶片。58 个内置型号或组合预设，支持自定义 P 值、实测曲线和曲线对比。 |
+| 曝光补偿 | 根据相机或测光表的读数计算胶片曝光时间。内置 58 个型号或组合预设，支持搜索、品牌筛选、收藏、最近使用、自定义 P 值、实测曲线和曲线对比。 |
 | 工具 | 等效曝光、景深与超焦距、闪光灯指数、大画幅皮腔与移轴、近远点求焦。光圈拨盘可切换常用值、半档、三分之一档，也可直接输入数值。 |
-| 胶卷 | 从结果创建拍摄记录，编辑卷号、相机、镜头、曝光参数、时间、手填地点和备注。可导出所有照片的 CSV。 |
-| 暗房 | 自定义冲洗阶段、时长、搅动间隔和配方。温度只作记录。暗红界面仍会发光，请遵守感光材料的避光要求。 |
+| 胶卷 | 选填总张数后，按已记录的照片估算剩余张数。可沿用上一张的拍摄参数，时间重新生成，地点和备注留空。支持导出所有照片的 CSV。 |
+| 暗房 | 自定义冲洗阶段、时长、搅动间隔和配方。切换配方或语言时保留本机草稿，温度只作记录。暗红界面仍会发光，请遵守感光材料的避光要求。 |
 | 设置 | 曝光预备时间、液面／OLED／暗红显示、提示音、振动、最后 10 秒和持续提醒。支持 JSON 备份和恢复。 |
 
 ### 第一次使用
 
-1. 在「工具 → 等效曝光」填写测光相机与目标胶片的参数，点「带入测光页」。已有测光时间时可直接在测光页填写。
-2. 选胶片，再填尚未计入测光的 ND 和皮腔补偿。点胶片旁的等级可查看来源、适用范围和对比曲线。A 为厂商数据，B 为换算，C 为试拍参考，D 为待核验，U 为自定义。
-3. 计算后可启动计时或记录到胶卷。计时中长按一秒停止，完成后点按结束。通知栏也提供停止操作。计时总长含预备时间，范围为 1 秒至 100 小时。强制停止应用或设备重启会中断计时。
-4. 暗房时长输入整数秒或 `分:秒`，例如 `4:30`。空白或 0 跳过，搅动间隔按秒填写且应小于该阶段时长。最多 30 个有效阶段，保存配方后可重复使用。
+1. FilmTools 不提供测光功能。请先用相机或测光表测光，在「曝光补偿」页输入测得的曝光时间。需要换算 ISO 或光圈时，在「工具 → 等效曝光」填写测光相机与目标胶片的参数，点「带入曝光补偿页」。
+2. 选胶片，再填尚未计入测光的 ND 和皮腔补偿。「清除补偿」会清空 ND、叠加滤镜和皮腔参数，保留胶片和测光时间。点胶片旁的等级可查看来源、适用范围和对比曲线。A 为厂商数据，B 为换算，C 为试拍参考，D 为待核验，U 为自定义。
+3. 计算后可启动计时或记录到胶卷。展开「包围曝光」，选择 ±1/3、±1/2 或 ±1 EV，可分别计时或记录三张照片。计时中长按一秒停止，完成后点按结束。通知栏也提供停止操作。计时总长含预备时间，范围为 1 秒至 100 小时。强制停止应用或设备重启会中断计时。
+4. 暗房时长可填整数秒或 `分:秒`，例如 `270` 与 `4:30` 等长。全角数字和冒号会自动转为半角，冒号后须填两位秒数（00 至 59）。空白或 0 跳过，搅动间隔按整数秒填写且应小于该阶段时长。最多 30 个有效阶段，保存配方后可重复使用。
 
 ### 数据与迁移
 
-数据保存在应用本地。切换设备或卸载前请在「设置」导出 JSON，并保管好含备注和手填地点的文件。恢复前先校验文件并请求确认，确认后会替换当前记录、配方、自定义胶片、收藏及设置。备份格式为 `FilmTools/3`，文件上限为 6 MiB，不包括运行中的计时器。单条曲线 JSON 与整机备份不可混用。CSV 用于查看记录，不用于恢复。
+数据保存在应用本地。切换设备或卸载前，请先保存需要保留的暗房配方，再在「设置」导出 JSON，并保管好含备注和手填地点的文件。恢复前先校验文件并请求确认，确认后会替换当前记录、配方、自定义胶片、收藏及设置，并清除本机草稿。备份格式为 `FilmTools/3`，文件上限为 16 MiB，不包括暗房草稿和运行中的计时器。单条曲线 JSON 与整机备份不可混用。CSV 用于查看记录，不用于恢复。
 
 ## English
 
-FilmTools is an offline Android toolkit for film photographers. Choose a film, enter the metered time and apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
+FilmTools is an offline Android toolkit for film photographers. Take a reading with a camera or light meter first. In **Exposure**, choose a film, enter the metered time and apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
 
-Tools include exposure conversion, depth of field, flash guide numbers and large-format calculations. Log frames by roll and export CSV. The darkroom timer runs saved stages with optional agitation reminders. Enter seconds or `mm:ss` and hold the stop button for one second to cancel. Export a JSON backup in Settings before uninstalling. Confirming a restore replaces local data.
+Open **Calculation details** to see the exposure time to the nearest millisecond. Use **Bracket exposures** to time and log individual frames at ±1/3, ±1/2 or ±1 EV. Each frame gets its own reciprocity correction. Set an optional roll capacity to track remaining frames.
+
+Tools include exposure conversion, depth of field, flash guide numbers and large-format calculations. Log frames by roll and export CSV. The darkroom timer runs saved stages with optional agitation reminders. Enter seconds or `mm:ss` and hold the stop button for one second to cancel. Save any recipe drafts before exporting a JSON backup (up to 16 MiB). Restoring a backup replaces local data and clears local drafts.
 
 ## 开发环境
 

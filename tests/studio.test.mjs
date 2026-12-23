@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, shutterSeconds } from '../app/src/main/assets/js/optics.js';
 import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
-import { csv, validBackup, validFilm, validPlan } from '../app/src/main/assets/js/records.js';
+import { csv, validBackup, validFilm, validPlan, validRoll } from '../app/src/main/assets/js/records.js';
 import { clockSeconds, phaseAt } from '../app/src/main/assets/js/schedule.js';
 
 const db = JSON.parse(readFileSync(new URL('../app/src/main/assets/app_data.json', import.meta.url))).appData;
@@ -96,8 +96,13 @@ test('custom curves never extrapolate or allow ambiguous input', () => {
 
 test('stages change at exact boundaries and cue only on the specified interval', () => {
     assert.equal(clockSeconds('02:30'),150);
+    assert.equal(clockSeconds('4：30'),270);
+    assert.equal(clockSeconds('４：３０'),270);
+    assert.equal(clockSeconds('２７０'),270);
     assert.equal(clockSeconds('120'),120);
-    for (const s of ['1:60','1:2','00:01:00','-5']) assert.ok(Number.isNaN(clockSeconds(s)));
+    for (const s of ['1:60','1:2','00:01:00','-5','４：６０','4：:30','4．30','4.30','4分30秒','1e2']) {
+        assert.ok(Number.isNaN(clockSeconds(s)));
+    }
     assert.ok(validPlan(stages));
     for (const stage of [{ms:1000,agitate:1},{ms:360000001,agitate:0},{ms:NaN,agitate:0}])
         assert.ok(!validPlan([{...stage,name:'Test'}]));
@@ -118,6 +123,13 @@ test('backup rejects incomplete, duplicate and invalid records', () => {
     for (const bad of [{recipes:[...data.recipes,...data.recipes]},{rolls:[{}]},{customFilms:null},
         {other:1},{filmToolkitState:{flashMode:'invalid'}},{language:'invalid'}])
         assert.ok(!validBackup({...backup,data:{...data,...bad}}));
+});
+
+test('roll capacity is optional and accepts only positive whole frame counts', () => {
+    const roll={name:'001',film:'HP5',camera:'A',lens:'B',frames:[]};
+    assert.ok(validRoll(roll));
+    assert.ok(validRoll({...roll,capacity:36}));
+    for (const capacity of [0,-1,1.5,'12']) assert.ok(!validRoll({...roll,capacity}));
 });
 
 test('CSV escapes quotes, commas, newlines and formula-like notes', () => {

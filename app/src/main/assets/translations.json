@@ -87,6 +87,7 @@
       "content": "Please enter all required valid values."
     },
     "resultCorrectedTime": "Corrected Exposure",
+    "calculationDetails": "Calculation details",
     "resultDofNear": "Near Limit",
     "resultDofFar": "Far Limit",
     "resultDofTotal": "Total DOF",
@@ -237,6 +238,7 @@
       "content": "没有适用的补偿数据。请查阅说明书或包围曝光试拍。"
     },
     "resultCorrectedTime": "校正后曝光时间",
+    "calculationDetails": "计算明细",
     "resultDofNear": "景深近点",
     "resultDofFar": "景深远点",
     "resultDofTotal": "景深全范围",

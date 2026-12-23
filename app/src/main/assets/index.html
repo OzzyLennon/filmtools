@@ -62,7 +62,7 @@
         </div>
         <div id="delete-film-area" class="hidden"><button id="delete-film-btn" class="link" data-lang-key="deleteThisFilm"></button></div>
         <div class="ruler"></div>
-        <div class="spread"><h2 data-i="测光时间|Metered time"></h2><button class="link" id="open-equivalent" data-i="等效换算 ↗|Convert ↗"></button></div>
+        <div class="spread"><h2 data-i="输入测光时间|Enter metered time"></h2><button class="link" id="open-equivalent" data-i="等效换算 ↗|Convert ↗"></button></div>
         <div class="pair time-steps"><div><label for="metered-time-min" data-i="分钟|Minutes"></label><div class="input-stepper">
           <button class="stepper-btn stepper-minus" data-target="metered-time-min" data-step="1">−</button>
           <input type="number" inputmode="decimal" id="metered-time-min" class="input" step="any" min="0" placeholder="0">
@@ -76,7 +76,9 @@
         <input type="hidden" id="shutter-speed-select">
       </section>
       <section class="card pad">
-        <div class="spread"><h2 data-i="ND 减光镜|ND filters"></h2><button id="add-filter" class="link" data-i="＋ 叠加|＋ Stack"></button></div>
+        <div class="spread"><h2 data-i="ND 减光镜|ND filters"></h2>
+          <button id="clear-optics" class="link" data-i="清除补偿|Reset optics" hidden></button>
+          <button id="add-filter" class="link" data-i="＋ 叠加|＋ Stack"></button></div>
         <div class="inline"><select id="nd-filter-select" class="select" aria-label="ND"></select><output id="nd-total"></output></div>
         <div id="filter-stack"></div>
         <details id="bellows-panel"><summary><span data-i="皮腔补偿|Bellows"></span><small id="bellows-stop"></small></summary>
@@ -221,7 +223,7 @@
     <div id="panel-lab" class="page" hidden></div>
     <div id="panel-prefs" class="page" hidden></div>
   </main>
-  <nav id="bottom"><button id="tab-reciprocity" data-page="reciprocity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z"/></svg><span data-i="测光|Meter"></span></button><button id="tab-tools" data-page="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v5H4zM14 5h6v5h-6zM4 14h6v5H4zM14 14h6v5h-6z"/></svg><span data-i="工具|Tools"></span></button><button id="tab-rolls" data-page="rolls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11v15H3zM6 5V2h5v3M14 8h7v10h-7M6 10h5M6 14h5"/></svg><span data-i="胶卷|Rolls"></span></button><button id="tab-lab" data-page="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8"/></svg><span data-i="暗房|Lab"></span></button><button id="tab-prefs" data-page="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h9m4 0h5M8 4h4v4H8zM12 15h4v4h-4z"/></svg><span data-i="设置|Setup"></span></button></nav>
+  <nav id="bottom"><button id="tab-reciprocity" data-page="reciprocity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 20 20 4M6 8h5M8.5 5.5v5M13 16h5"/></svg><span data-i="曝光补偿|Exposure"></span></button><button id="tab-tools" data-page="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v5H4zM14 5h6v5h-6zM4 14h6v5H4zM14 14h6v5h-6z"/></svg><span data-i="工具|Tools"></span></button><button id="tab-rolls" data-page="rolls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11v15H3zM6 5V2h5v3M14 8h7v10h-7M6 10h5M6 14h5"/></svg><span data-i="胶卷|Rolls"></span></button><button id="tab-lab" data-page="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8"/></svg><span data-i="暗房|Lab"></span></button><button id="tab-prefs" data-page="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h9m4 0h5M8 4h4v4H8zM12 15h4v4h-4z"/></svg><span data-i="设置|Setup"></span></button></nav>
 </div>
         <!-- Redesigned Liquid Darkroom Timer -->
         <div id="timer-card" class="flex hidden fixed inset-0 z-[100] flex-col items-center justify-center p-0 timer-card overflow-hidden" style="background-color: var(--bg-primary);">

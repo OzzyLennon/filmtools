@@ -16,6 +16,7 @@ export function validFilm(f) {
 
 export function validRoll(roll) {
     return string(roll?.name) && !!roll.name.trim() && ['film','camera','lens'].every(k => string(roll[k])) &&
+        (roll.capacity === undefined || (Number.isSafeInteger(roll.capacity) && roll.capacity > 0)) &&
         unique(roll.frames) && roll.frames.every(frame =>
             ['time','location','aperture','lens','notes','film','filters','iso','metered','seconds','ev']
                 .every(k => string(frame[k])));
