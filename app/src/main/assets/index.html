@@ -62,7 +62,7 @@
         </div>
         <div id="delete-film-area" class="hidden"><button id="delete-film-btn" class="link" data-lang-key="deleteThisFilm"></button></div>
         <div class="ruler"></div>
-        <div class="spread"><h2 data-i="输入测光时间|Enter metered time"></h2><button class="link" id="open-equivalent" data-i="等效换算 ↗|Convert ↗"></button></div>
+        <div class="spread"><h2 data-i="测光时间|Metered time"></h2><button class="link" id="open-equivalent" data-i="等效换算 ↗|Convert ↗"></button></div>
         <div class="pair time-steps"><div><label for="metered-time-min" data-i="分钟|Minutes"></label><div class="input-stepper">
           <button class="stepper-btn stepper-minus" data-target="metered-time-min" data-step="1">−</button>
           <input type="number" inputmode="decimal" id="metered-time-min" class="input" step="any" min="0" placeholder="0">
@@ -74,6 +74,10 @@
         </div></div></div>
         <div class="dial-wrapper"><div class="dial-indicator"></div><div id="shutter-speed-dial" class="dial-container"></div></div>
         <input type="hidden" id="shutter-speed-select">
+        <button type="button" id="open-meter" class="secondary" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span data-i="相机测光|Camera meter"></span><small id="meter-target"></small>
+        </button>
       </section>
       <section class="card pad">
         <div class="spread"><h2 data-i="ND 减光镜|ND filters"></h2>
@@ -252,6 +256,7 @@
             </div>
         </div>
 
+<dialog id="light-meter" aria-labelledby="meter-title"></dialog>
 <dialog id="library"></dialog><dialog id="details"></dialog><dialog id="editor"></dialog>
 <div id="global-tooltip"></div>
 <div id="toast" role="status" hidden></div>

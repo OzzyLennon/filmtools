@@ -10,6 +10,7 @@ import { instruments, setupFilters } from './instruments.js';
 import { rollBook } from './rolls.js';
 import { darkroom, settings } from './darkroom.js';
 import { setupFiles } from './files.js';
+import { setupMeter } from './meter.js';
 
 async function boot() {
     const [db, equipment, translations] = await Promise.all(['app_data','equipment','translations'].map(async name=>{
@@ -147,7 +148,7 @@ async function boot() {
     appData.info=lib.info;
     settings();
     darkroom(startPlan);
-    const refreshTools=instruments(dom,appData,navigate);
+    const { refreshTools, transfer }=instruments(dom,appData,navigate);
     appData.record=rollBook(appData,()=>$('choose-film').textContent);
     setupFiles(flush);
     setTheme(document.documentElement.dataset.theme,dom);
@@ -165,6 +166,7 @@ async function boot() {
     loadState(dom,appData,lib.update,updateFlashUI);
     refreshTools();
     meter.ndFactor=setupFilters();
+    setupMeter(appData,lang,transfer);
     populateShutterSpeedSelect();
     // Keep the native numeric input intact for calculations and editing.
     function compactTime() {

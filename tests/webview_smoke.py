@@ -247,6 +247,62 @@ def upgrade(page):
     assert page.locator('.filter').count()==2
 
 
+def camera_meter(page):
+    page.set_default_timeout(5000)
+    assert page.is_hidden('#open-meter')
+    page.evaluate('localStorage.clear();sessionStorage.clear();sessionStorage.testCamera="yes"')
+    page.reload()
+    page.wait_for_selector('#open-meter')
+    assert page.evaluate('window.meterId') is None
+    page.select_option('#nd-filter-select','4')
+    page.click('#open-meter')
+    assert page.is_disabled('#meter-use')
+    assert page.evaluate('preview.w > 0.9 && preview.h > 0.2')
+    page.evaluate("window.onMeterEvent(meterId,'denied',0)")
+    assert page.is_visible('#meter-error') and page.is_disabled('#meter-use')
+    page.click('#meter-error button')
+    page.evaluate("window.onMeterEvent(meterId-1,'reading',10)")
+    assert page.is_disabled('#meter-use')
+    page.evaluate("window.onMeterEvent(meterId,'regions',0)")
+    page.click('#meter-spot')
+    assert page.evaluate('preview.spot')
+    page.evaluate("window.onMeterEvent(meterId,'reading',12)")
+    assert '1/64' in page.inner_text('#meter-result')
+    page.click('#meter-lock')
+    page.evaluate("window.onMeterEvent(meterId,'reading',8)")
+    assert page.is_disabled('#meter-center') and '1/64' in page.inner_text('#meter-result')
+    page.fill('#meter-iso','200')
+    assert '1/128' in page.inner_text('#meter-result')
+    page.click('#meter-adjust summary')
+    page.locator('#meter-offset').evaluate("""el=>{el.value='1';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change'))}""")
+    assert '1/64' in page.inner_text('#meter-result')
+    page.select_option('#meter-solve','aperture')
+    page.fill('#meter-t','1/0')
+    assert page.is_disabled('#meter-use')
+    page.fill('#meter-t','1/64')
+    assert page.inner_text('#meter-result')=='f/8'
+    page.click('#meter-use')
+    page.wait_for_function('window.stopped===meterId')
+    assert float(page.input_value('#metered-time-sec'))==1/64
+    assert page.input_value('#nd-filter-select')=='4'
+    assert page.inner_text('#meter-target')=='ISO 200 · f/8'
+    page.click('#calculate-btn')
+    assert '1/16' in page.inner_text('#animated-result')
+    page.reload()
+    page.click('#open-meter')
+    assert page.input_value('#meter-offset')=='1'
+    page.evaluate("window.onMeterEvent(meterId,'auto',0);window.onMeterEvent(meterId,'dim',10)")
+    assert page.is_hidden('#meter-regions') and '光线不足' in page.inner_text('#meter-state')
+    page.click('#meter-lock')
+    page.evaluate("window.onMeterEvent(meterId,'paused',0)")
+    assert page.is_disabled('#meter-use')
+    page.evaluate('window.goBackInApp()')
+    page.wait_for_function('window.stopped===meterId')
+    assert float(page.input_value('#metered-time-sec'))==1/64
+    page.fill('#metered-time-sec','2')
+    assert page.inner_text('#meter-target')==''
+
+
 def field_use(page):
     page.evaluate('localStorage.clear();sessionStorage.clear()')
     page.reload()
@@ -376,7 +432,12 @@ with sync_playwright() as playwright:
                 vibrate(){},playTickSound(){},keepScreenOn(v){window.screenOn=v},
                 syncTimer(){window.onTimerChanged(0,0)},
                 startSchedule(data){const t=JSON.parse(data).total;window.lastStart=t;window.onTimerChanged(t,t);return true}
-            }""")
+            };
+            if(sessionStorage.testCamera==='yes') Object.assign(window.Android,{
+                startMeter(id){window.meterId=id},
+                positionMeter(id,x,y,w,h,spot){window.preview={id,x,y,w,h,spot}},
+                stopMeter(id){window.stopped=id}
+            });""")
         page.goto(origin + 'index.html')
         page.wait_for_timeout(400)
         check(page)
@@ -384,6 +445,8 @@ with sync_playwright() as playwright:
             upgrade(page)
         if width==412:
             field_use(page)
+        if width==430:
+            camera_meter(page)
         if width==360:
             page.route(origin+'app_data.json',lambda route:route.fulfill(status=500),times=1)
             page.reload()

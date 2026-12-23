@@ -78,15 +78,18 @@ export function instruments(dom,app,navigate) {
         $('custom-coc-wrap').hidden=dom.dof.format.value!=='custom';
     }
     $('panel-eq').oninput=refresh;
-    $('transfer').onclick=()=>{
-        const t=calc();
-        if (!t) return invalid();
+    function transfer(t,iso,aperture) {
         dom.reciprocity.minInput.value=String(Math.floor(t/60));
         dom.reciprocity.secInput.value=String(t%60);
         dom.reciprocity.secInput.dispatchEvent(new Event('input',{bubbles:true}));
-        app.transfer={iso:$('to-iso').value,aperture:$('to-f').value};
+        app.transfer={iso,aperture};
         dom.reciprocity.secInput.dispatchEvent(new Event('change',{bubbles:true}));
         navigate('reciprocity');
+    }
+    $('transfer').onclick=()=>{
+        const t=calc();
+        if (!t) return invalid();
+        transfer(t,$('to-iso').value,$('to-f').value);
     };
     $('open-equivalent').onclick=()=>navigate('tools','eq');
     dom.dof.format.addEventListener('change',refresh);
@@ -129,5 +132,6 @@ export function instruments(dom,app,navigate) {
         $('bellows-panel').open=true;
         navigate('reciprocity');
     };
-    return ()=>{refresh();paint();};
+    function refreshTools() {refresh();paint();}
+    return { refreshTools, transfer };
 }

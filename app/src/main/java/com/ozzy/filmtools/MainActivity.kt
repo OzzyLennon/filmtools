@@ -46,6 +46,42 @@ class DocumentState : ViewModel() {
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var meter: CameraMeter
+    private var meterId = 0
+    private var permissionPending = false
+    private var foreground = false
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionPending = false
+        if (meterId != 0) {
+            if (granted) resumeMeter() else meterEvent("denied")
+        }
+    }
+
+    private fun meterEvent(status: String, value: Double = 0.0) {
+        if (meterId == 0 || isDestroyed || isFinishing) return
+        webView.evaluateJavascript("window.onMeterEvent?.($meterId, '$status', $value)", null)
+    }
+
+    private fun resumeMeter() {
+        if (meterId == 0 || permissionPending || !foreground) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            meter.start()
+        } else meterEvent("denied")
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        foreground = true
+        resumeMeter()
+    }
+
+    override fun onPause() {
+        foreground = false
+        meter.stop()
+        meterEvent("paused")
+        super.onPause()
+    }
+
     private val timerObserver: (Long, Long) -> Unit = { remaining, total ->
         webView.evaluateJavascript("window.onTimerChanged?.($remaining, $total)", null)
     }
@@ -138,6 +174,41 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun vibrate(duration: Int) {
             VibrationHelper.vibrate(mContext, duration)
+        }
+
+        @JavascriptInterface
+        fun startMeter(id: Int) {
+            runOnUiThread {
+                if (id <= 0 || isDestroyed || isFinishing || !foreground) return@runOnUiThread
+                meter.stop()
+                meterId = id
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    resumeMeter()
+                } else if (!permissionPending) {
+                    permissionPending = true
+                    cameraPermission.launch(Manifest.permission.CAMERA)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun positionMeter(id: Int, x: Double, y: Double, width: Double, height: Double, spot: Boolean) {
+            runOnUiThread {
+                if (meterId != id || id <= 0 || isDestroyed) return@runOnUiThread
+                if (x !in 0.0..1.0 || y !in 0.0..1.0 || width !in 0.0..1.0 || height !in 0.0..1.0 ||
+                    x + width > 1.001 || y + height > 1.001) return@runOnUiThread
+                meter.position(webView, x, y, width, height, spot)
+            }
+        }
+
+        @JavascriptInterface
+        fun stopMeter(id: Int) {
+            runOnUiThread {
+                if (meterId == id) {
+                    meterId = 0
+                    meter.stop()
+                }
+            }
         }
 
         @JavascriptInterface
@@ -240,6 +311,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         webView = findViewById(R.id.webview)
+        meter = CameraMeter(findViewById(R.id.meter_preview), ::meterEvent)
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
             val edge = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
@@ -313,6 +385,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        meterId = 0
+        meter.stop()
         if (TimerService.observer === timerObserver) TimerService.observer = null
         webView.removeJavascriptInterface("Android")
         webView.destroy()

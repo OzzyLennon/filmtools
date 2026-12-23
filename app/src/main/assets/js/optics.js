@@ -13,6 +13,16 @@ export function equivalent(seconds, fromIso, fromF, toIso, toF) {
     return positive(result) ? result : null;
 }
 
+// A positive calibration offset asks for more exposure. ND, bellows and film correction come later.
+export function meterExposure(ev100, iso, solve, fixed, correction = 0) {
+    if (!Number.isFinite(ev100) || !Number.isFinite(correction) || Math.abs(correction)>3 ||
+        !positive(iso,fixed) || !['time','aperture'].includes(solve)) return null;
+    const ratio = (iso / 100) * 2 ** (ev100 - correction);
+    const seconds = solve === 'time' ? fixed ** 2 / ratio : fixed;
+    const aperture = solve === 'time' ? fixed : Math.sqrt(seconds * ratio);
+    return positive(seconds, aperture) ? {seconds, aperture} : null;
+}
+
 export function filterFactor(unit, value) {
     if (!Number.isFinite(value) || value < 0) return null;
     const factor = { stops: 2 ** value, density: 10 ** value, factor: value }[unit];

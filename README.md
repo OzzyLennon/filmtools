@@ -19,7 +19,7 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 | 入口 | 能做什么 |
 | --- | --- |
-| 曝光补偿 | 根据相机或测光表的读数计算胶片曝光时间。内置 58 个型号或组合预设，支持搜索、品牌筛选、收藏、最近使用、自定义 P 值、实测曲线和曲线对比。 |
+| 曝光补偿 | 可手动输入曝光时间，或用手机后置相机测光、锁定读数、调整 ISO、快门和光圈。内置 58 个胶片预设，支持搜索、收藏、自定义 P 值和曲线对比。 |
 | 工具 | 等效曝光、景深与超焦距、闪光灯指数、大画幅皮腔与移轴、近远点求焦。光圈拨盘可切换常用值、半档、三分之一档，也可直接输入数值。 |
 | 胶卷 | 选填总张数后，按已记录的照片估算剩余张数。可沿用上一张的拍摄参数，时间重新生成，地点和备注留空。支持导出所有照片的 CSV。 |
 | 暗房 | 自定义冲洗阶段、时长、搅动间隔和配方。切换配方或语言时保留本机草稿，温度只作记录。暗红界面仍会发光，请遵守感光材料的避光要求。 |
@@ -27,10 +27,19 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 ### 第一次使用
 
-1. FilmTools 不提供测光功能。请先用相机或测光表测光，在「曝光补偿」页输入测得的曝光时间。需要换算 ISO 或光圈时，在「工具 → 等效曝光」填写测光相机与目标胶片的参数，点「带入曝光补偿页」。
+1. 在「曝光补偿」页手动输入测得的曝光时间，或点「相机测光」使用手机后置相机。已有数码相机的测光参数时，也可以在「工具 → 等效曝光」换算 ISO 和光圈，再点「带入曝光补偿页」。
 2. 选胶片，再填尚未计入测光的 ND 和皮腔补偿。「清除补偿」会清空 ND、叠加滤镜和皮腔参数，保留胶片和测光时间。点胶片旁的等级可查看来源、适用范围和对比曲线。A 为厂商数据，B 为换算，C 为试拍参考，D 为待核验，U 为自定义。
 3. 计算后可启动计时或记录到胶卷。展开「包围曝光」，选择 ±1/3、±1/2 或 ±1 EV，可分别计时或记录三张照片。计时中长按一秒停止，完成后点按结束。通知栏也提供停止操作。计时总长含预备时间，范围为 1 秒至 100 小时。强制停止应用或设备重启会中断计时。
 4. 暗房时长可填整数秒或 `分:秒`，例如 `270` 与 `4:30` 等长。全角数字和冒号会自动转为半角，冒号后须填两位秒数（00 至 59）。空白或 0 跳过，搅动间隔按整数秒填写且应小于该阶段时长。最多 30 个有效阶段，保存配方后可重复使用。
+
+### 相机测光（试用）
+
+1. 打开「相机测光」后按需授权。取景时让被测区域对准画面中心。支持指定测光区域的后摄可以切换「中央重点」和「点测光」，其余机型显示「相机自动」。
+2. 填写胶片实际使用的 ISO 和光圈，读出快门。也可以切换到计算光圈，输入快门（如 `1/125`）。请自行核对 ISO，胶片名称不会自动改变 ISO。
+3. 等待读数稳定后点「锁定」，可重新构图、修改拍摄参数或展开「曝光校准」。按「带入曝光补偿页」填入测光时间，核对已有的 ND 和皮腔设置后再计算。关闭或切到后台会释放相机，回到取景时需重新测光。
+4. 首次使用建议在均匀光线下对准同一块灰卡，与可信的测光表按相同 ISO 和光圈对比。若手机给出 1/125 秒而参考值约 1/60 秒，将校准调到 +1 EV。校准仅保存在本机，不随备份迁移。
+
+手机自动曝光会受场景、暗光和设备处理影响。重要拍摄请先比对测光表或包围曝光。相机不可用、权限被拒绝或缺少关键曝光数据时，仍可手动输入。
 
 ### 数据与迁移
 
@@ -38,7 +47,9 @@ FilmTools 是离线 Android 摄影工具。界面和计算由本地 WebView 运�
 
 ## English
 
-FilmTools is an offline Android toolkit for film photographers. Take a reading with a camera or light meter first. In **Exposure**, choose a film, enter the metered time and apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
+FilmTools is an offline Android toolkit for film photographers. In **Exposure**, enter a time manually or choose **Camera meter** to estimate exposure from the rear camera. Check film ISO, choose an aperture or shutter speed, lock the reading and transfer it. Center and spot modes require camera support. Compare with a reference meter before important shots, especially in low light. Positive calibration adds exposure and stays on this device.
+
+Apply only filters and bellows extension that the reading does not already include. Tap the source badge to inspect the curve. Grades A–D indicate manufacturer data, derived results, field estimates and unverified legacy estimates. U means a custom preset.
 
 Open **Calculation details** to see the exposure time to the nearest millisecond. Use **Bracket exposures** to time and log individual frames at ±1/3, ±1/2 or ±1 EV. Each frame gets its own reciprocity correction. Set an optional roll capacity to track remaining frames.
 
@@ -65,5 +76,7 @@ python tests/webview_smoke.py
 ```
 
 在测试模拟器运行 `.\gradlew.bat connectedDebugAndroidTest` 可验证计时期间重建 Activity、从通知停止计时、毫秒计时到期、暗房阶段后台切换和持续提醒。测试会授予测试安装的应用通知权限。
+
+相机集成测试默认跳过。仅在使用虚拟后摄场景且测试包已获得相机和通知权限的模拟器上，向 AndroidJUnitRunner 传入 `-e virtualCamera true`，可验证预览尺寸、读数锁定、后台释放、恢复和带入。
 
 本地 `assembleRelease` 生成未签名的 APK。GitHub Actions 在 `v*` 标签上运行测试，构建 Release APK，使用 Android SDK 的 apksigner 签名并验证，通过后再发布。普通分支手动运行只测试和构建。仓库 Actions secrets 需配置 `ANDROID_KEYSTORE_BASE64`（正式签名库的 Base64 内容）、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。请沿用原发行版本的签名身份。安装旧版 Debug 包的设备无法直接覆盖安装不同签名的正式包，卸载前请导出备份。旧版没有备份按钮时请先另存自定义胶片参数。

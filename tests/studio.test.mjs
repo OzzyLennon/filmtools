@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, shutterSeconds } from '../app/src/main/assets/js/optics.js';
+import { depthOfField, equivalent, filterFactor, focusRange, grade, largeFormat, meterExposure, shutterSeconds } from '../app/src/main/assets/js/optics.js';
 import { compensate, exposure } from '../app/src/main/assets/js/reciprocity.js';
 import { csv, validBackup, validFilm, validPlan, validRoll } from '../app/src/main/assets/js/records.js';
 import { clockSeconds, phaseAt } from '../app/src/main/assets/js/schedule.js';
@@ -21,6 +21,22 @@ test('equivalence, filter units and optical order', () => {
     assert.equal(stack,80);
     assert.equal(filterFactor('factor',0.5),null);
     assert.equal(exposure({p:1.3},seconds,stack,100,200).seconds,320**1.3);
+});
+
+test('camera EV maps to film ISO, aperture and shutter before optical corrections', () => {
+    const base=meterExposure(12,100,'time',8);
+    assert.equal(base.seconds,1/64);
+    assert.equal(meterExposure(12,400,'time',8).seconds,1/256);
+    assert.equal(meterExposure(12,100,'time',8,1).seconds,1/32);
+    assert.equal(meterExposure(12,100,'aperture',1/32,1).aperture,8);
+    const ev=9.45;
+    const t=meterExposure(ev,160,'time',5.6,-0.3).seconds;
+    close(meterExposure(ev,160,'aperture',t,-0.3).aperture,5.6);
+    assert.equal(meterExposure(-1,100,'time',2).seconds,8);
+    for (const bad of [null, NaN, Infinity]) assert.equal(meterExposure(bad,100,'time',8),null);
+    assert.equal(meterExposure(0,0,'time',8),null);
+    assert.equal(meterExposure(0,100,'aperture',0),null);
+    assert.equal(meterExposure(12,100,'time',8,3.1),null);
 });
 
 test('near/far solver inverts depth of field, including infinity', () => {
