@@ -50,16 +50,16 @@ def check(page):
     for key, val in selections.items():
         page.locator('#' + key).evaluate(" (el,v) => {el.value=v;el.dispatchEvent(new Event('change'));}", val)
     page.click('#lang-switcher')
-    page.wait_for_function("document.querySelector('#main-content').style.opacity==='1'")
+    page.wait_for_function("document.querySelector('#main-content')?.style.opacity==='1'")
     assert page.inner_text('#tab-reciprocity')=='Exposure'
     for key, val in selections.items():
         assert page.input_value('#' + key) == val
     # Softbox and silver umbrella have the same light loss but distinct identities.
     page.locator('#flash-modifier').evaluate("el => {el.selectedIndex=3;el.dispatchEvent(new Event('change'));}")
     page.click('#lang-switcher')
-    page.wait_for_function("document.querySelector('#main-content').style.opacity==='1'")
+    page.wait_for_function("document.querySelector('#main-content')?.style.opacity==='1'")
     page.click('#lang-switcher')
-    page.wait_for_function("document.querySelector('#main-content').style.opacity==='1'")
+    page.wait_for_function("document.querySelector('#main-content')?.style.opacity==='1'")
     assert page.locator('#flash-modifier').evaluate('el => el.selectedIndex') == 3
     page.wait_for_timeout(400)
     page.reload()
@@ -290,6 +290,21 @@ def camera_meter(page):
     page.click('#meter-lock')
     page.evaluate("window.onMeterEvent(meterId,'reading',8)")
     assert page.is_disabled('#meter-center') and '1/64' in page.inner_text('#meter-result')
+    for width,height in [(640,320),(850,370),(1024,700)]:
+        page.set_viewport_size({'width':width,'height':height})
+        page.wait_for_function("""() => {
+            const finder=document.querySelector('#meter-finder').getBoundingClientRect();
+            return Math.abs(preview.w*innerWidth-finder.width)<1 && Math.abs(preview.h*innerHeight-finder.height)<1;
+        }""")
+        assert page.evaluate("""() => {
+            const box=selector=>document.querySelector(selector).getBoundingClientRect();
+            const action=box('#meter-use'), finder=box('#meter-finder');
+            return preview.spot && finder.height>100 && finder.right<=box('.meter-controls').left &&
+                box('.meter-controls').bottom<=action.top && action.bottom<=innerHeight && action.right<=innerWidth;
+        }""")
+    page.set_viewport_size({'width':430,'height':840})
+    page.wait_for_function('preview.w > 0.9 && preview.h > 0.2')
+    assert page.input_value('#meter-iso')=='100' and '1/64' in page.inner_text('#meter-result')
     page.fill('#meter-iso','200')
     assert '1/128' in page.inner_text('#meter-result')
     page.click('#meter-adjust summary')

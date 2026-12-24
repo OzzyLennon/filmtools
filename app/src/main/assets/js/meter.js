@@ -34,7 +34,8 @@ export function setupMeter(app, lang, transfer, form) {
       <div id="meter-finder">
         <div id="meter-error" hidden><p role="alert"></p><button class="secondary">${tr('重试','Retry')}</button></div>
       </div>
-      <div class="meter-controls">
+      <div class="meter-panel">
+       <div class="meter-controls">
         <div class="spread"><span id="meter-state" role="status"></span><small id="meter-ev"></small></div>
         <div class="spread"><output id="meter-result">—</output><button class="secondary" id="meter-lock"></button>
           <button id="meter-sample" class="secondary" hidden>${tr('＋ 采样','＋ Sample')}</button></div>
@@ -77,6 +78,7 @@ export function setupMeter(app, lang, transfer, form) {
           <div class="spread"><small id="meter-factors"></small><strong id="meter-corrected"></strong></div>
           <small id="meter-reference" hidden></small>
         </div>
+       </div>
         <button class="btn-primary btn-full" id="meter-use"></button>
       </div>`;
     const finder=$('meter-finder'), error=$('meter-error'), lock=$('meter-lock'), use=$('meter-use');
@@ -160,7 +162,7 @@ export function setupMeter(app, lang, transfer, form) {
         meterNote=reading.note;
         result=Number.isSafeInteger(filmIso) ? meterExposure(reading.ev,filmIso,solve.value,fixed,correction,reading.zone) : null;
         const source=reading.pointCount && !locked ? tr('当前 ','Live ') : '';
-        $('meter-ev').textContent=ev===null ? '' : source+'EV₁₀₀ '+ev.toFixed(1);
+        $('meter-ev').textContent=ev===null ? '' : source+'EV100 '+ev.toFixed(1);
         $('meter-state').textContent=!error.hidden ? tr('未取得读数','No reading') :
             reading.dim ? tr('含暗光采样，请复核','Low-light sample · verify') :
             locked ? tr('已锁定','Locked')+(state==='dim'?' · '+status.dim:'') :
@@ -240,6 +242,7 @@ export function setupMeter(app, lang, transfer, form) {
         spot=false;
         $('meter-adjust').open=false;
         dialog.showModal();
+        dialog.querySelector('.meter-panel').scrollTop=0;
         dialog.querySelector('.meter-controls').scrollTop=0;
         camera.setSystemUITheme?.('timer');
         start();

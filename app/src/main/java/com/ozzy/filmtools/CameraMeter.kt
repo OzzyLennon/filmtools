@@ -16,6 +16,7 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.MeteringRectangle
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -70,7 +71,9 @@ internal class CameraMeter(
     }
 
     // Each opening owns its callbacks. Late callbacks cannot replace a newly opened camera.
-    private inner class Feed : TextureView.SurfaceTextureListener {
+    private inner class Feed : TextureView.SurfaceTextureListener, DisplayManager.DisplayListener {
+        private val displays = context.getSystemService(DisplayManager::class.java)
+        private var previewRotation = 0
         val texture = TextureView(context).apply { surfaceTextureListener = this@Feed }
         private var guideSize = 0f
         val guide = object : View(context) {
@@ -107,6 +110,7 @@ internal class CameraMeter(
 
         fun close() {
             handler.removeCallbacks(timeout)
+            displays.unregisterDisplayListener(this)
             texture.surfaceTextureListener = null
             session?.close()
             device?.close()
@@ -134,6 +138,7 @@ internal class CameraMeter(
                     characteristics[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE] != null
                 buffer.setDefaultBufferSize(size.width, size.height)
                 surface = Surface(buffer)
+                displays.registerDisplayListener(this, handler)
                 handler.postDelayed(timeout, 9000)
                 cameras.openCamera(id, cameraCallback, handler)
             } catch (_: SecurityException) {
@@ -170,9 +175,22 @@ internal class CameraMeter(
             override fun onConfigureFailed(session: CameraCaptureSession) = fail("unavailable")
         }
 
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+
+        override fun onDisplayChanged(displayId: Int) {
+            // Opposite landscape orientations have identical bounds, so no texture resize fires.
+            val display = texture.display ?: return
+            if (feed === this && session != null && display.displayId == displayId &&
+                display.rotation != previewRotation && texture.width > 0 && texture.height > 0) {
+                transform()
+            }
+        }
+
         // TextureView already accounts for sensor orientation. Rotate for display and center-crop.
         private fun transform(): Float {
-            val rotation = (texture.display?.rotation ?: 0) * 90
+            previewRotation = texture.display?.rotation ?: 0
+            val rotation = previewRotation * 90
             val portrait = (characteristics[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0) % 180 != 0
             val w = (if (portrait) size.height else size.width).toFloat()
             val h = (if (portrait) size.width else size.height).toFloat()

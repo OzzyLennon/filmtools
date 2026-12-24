@@ -2,9 +2,12 @@ package com.ozzylennon.filmtools;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.os.SystemClock;
+import android.view.TextureView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.WebView;
 
 import androidx.lifecycle.Lifecycle;
@@ -41,6 +44,62 @@ public class MeterIntegrationTest {
             SystemClock.sleep(150);
         }
         fail(condition + " timed out: " + evaluate(scenario, "document.querySelector('#meter-state')?.textContent"));
+    }
+
+    private void awaitLandscapePreview(ActivityScenario<MainActivity> scenario, int direction) {
+        long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            float[] axis = {1, 0};
+            scenario.onActivity(a -> {
+                ViewGroup preview = a.findViewById(R.id.meter_preview);
+                View texture = preview.getChildAt(0);
+                if (texture instanceof TextureView) {
+                    ((TextureView) texture).getTransform(null).mapVectors(axis);
+                }
+            });
+            if (axis[1] * direction > 0) return;
+            SystemClock.sleep(100);
+        }
+        fail("Landscape preview did not follow display rotation");
+    }
+
+    @Test
+    public void rotationKeepsMeterAndReadings() throws Exception {
+        assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("virtualCamera")));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            await(scenario, "innerHeight>innerWidth && typeof window.onMeterEvent==='function'");
+            evaluate(scenario, "document.querySelector('#open-meter').click();"
+                    + "document.querySelector('#meter-iso').value=320;document.querySelector('#meter-f').value=8");
+            await(scenario, "!document.querySelector('#meter-use').disabled");
+            evaluate(scenario, "document.querySelector('#meter-lock').click();"
+                    + "document.querySelector('#meter-advanced').open=true;"
+                    + "document.querySelector('[data-mode=zone]').click();document.querySelector('#zone-down').click()");
+            String result = evaluate(scenario, "document.querySelector('#meter-result').textContent");
+            scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+            await(scenario, "innerWidth>innerHeight && typeof window.onMeterEvent==='function'");
+            String open = "document.querySelector('#light-meter').open && document.querySelector('#meter-iso').value==='320'";
+            assertEquals("true", evaluate(scenario, open));
+            await(scenario, "document.querySelector('#meter-lock').getAttribute('aria-pressed')==='true'"
+                    + " && document.querySelector('#meter-zone').value==='4'");
+            assertEquals(result, evaluate(scenario, "document.querySelector('#meter-result').textContent"));
+            awaitLandscapePreview(scenario, -1);
+            scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE));
+            awaitLandscapePreview(scenario, 1);
+            assertEquals(result, evaluate(scenario, "document.querySelector('#meter-result').textContent"));
+            evaluate(scenario, "document.querySelector('[data-mode=average]').click();"
+                    + "document.querySelector('#meter-sample').click()");
+            String sampled = "document.querySelectorAll('#meter-samples button').length===1"
+                    + " && !document.querySelector('#meter-sample').disabled";
+            await(scenario, sampled);
+            scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            await(scenario, "innerHeight>innerWidth && typeof window.onMeterEvent==='function'");
+            assertEquals("true", evaluate(scenario, open));
+            await(scenario, sampled);
+            evaluate(scenario, "document.querySelector('#meter-sample').click()");
+            await(scenario, "!document.querySelector('#meter-use').disabled");
+            scenario.onActivity(a -> assertTrue(a.findViewById(R.id.meter_preview).isShown()));
+        }
     }
 
     @Test

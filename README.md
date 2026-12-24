@@ -120,6 +120,6 @@ python tests/webview_smoke.py
 
 在测试模拟器运行 `.\gradlew.bat connectedDebugAndroidTest` 可验证计时期间重建 Activity、从通知停止计时、毫秒计时到期、暗房阶段后台切换和持续提醒。测试会授予测试安装的应用通知权限。
 
-相机集成测试默认跳过。仅在使用虚拟后摄场景且测试包已获得相机和通知权限的模拟器上，向 AndroidJUnitRunner 传入 `-e virtualCamera true`，可验证预览尺寸、读数锁定、后台释放、恢复和带入。
+相机集成测试默认跳过。仅在使用虚拟后摄场景且测试包已获得相机和通知权限的模拟器上，向 AndroidJUnitRunner 传入 `-e virtualCamera true`，可验证预览尺寸、读数锁定、横竖屏切换、后台释放、恢复和带入。旋转屏幕应保留当前测光设置、锁定读数和多点采样，切入后台再返回时需重新测光。
 
 本地 `assembleRelease` 生成未签名的 APK。GitHub Actions 在 `v*` 标签上运行测试，构建 Release APK，使用 Android SDK 的 apksigner 签名并验证，通过后再发布。普通分支手动运行只测试和构建。仓库 Actions secrets 需配置 `ANDROID_KEYSTORE_BASE64`（正式签名库的 Base64 内容）、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。请沿用原发行版本的签名身份。安装旧版 Debug 包的设备无法直接覆盖安装不同签名的正式包，卸载前请导出备份。旧版没有备份按钮时请先另存自定义胶片参数。
